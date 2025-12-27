@@ -1,0 +1,362 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - heading "Nwc Pharmacy" [level=1] [ref=e6]
+      - paragraph [ref=e7]: Hello, admin
+    - navigation [ref=e8]:
+      - link "Dashboard" [ref=e9] [cursor=pointer]:
+        - /url: /
+        - img [ref=e10]
+        - generic [ref=e15]: Dashboard
+      - link "Inventory" [ref=e16] [cursor=pointer]:
+        - /url: /inventory
+        - img [ref=e17]
+        - generic [ref=e20]: Inventory
+      - link "Billing" [ref=e21] [cursor=pointer]:
+        - /url: /billing
+        - img [ref=e22]
+        - generic [ref=e25]: Billing
+      - link "Purchase Orders" [ref=e26] [cursor=pointer]:
+        - /url: /purchase-orders
+        - img [ref=e27]
+        - generic [ref=e31]: Purchase Orders
+    - button "Sign Out" [ref=e33] [cursor=pointer]:
+      - img [ref=e34]
+      - generic [ref=e37]: Sign Out
+  - generic [ref=e40]:
+    - generic [ref=e41]:
+      - generic [ref=e43]:
+        - img [ref=e44]
+        - textbox "Search medicines to add..." [ref=e47]
+      - generic [ref=e48]:
+        - generic [ref=e49] [cursor=pointer]:
+          - heading "Test Medicine 1766606765200" [level=4] [ref=e50]
+          - generic [ref=e51]:
+            - generic [ref=e52]: "Stock: 90"
+            - generic [ref=e53]: ₹50.00
+        - generic [ref=e54] [cursor=pointer]:
+          - heading "No Discount Med 1766606781644" [level=4] [ref=e55]
+          - generic [ref=e56]:
+            - generic [ref=e57]: "Stock: 45"
+            - generic [ref=e58]: ₹25.00
+        - generic [ref=e59] [cursor=pointer]:
+          - heading "Test Medicine 1766651744925" [level=4] [ref=e60]
+          - generic [ref=e61]:
+            - generic [ref=e62]: "Stock: 100"
+            - generic [ref=e63]: ₹50.00
+        - generic [ref=e64] [cursor=pointer]:
+          - heading "No Discount Med 1766651749470" [level=4] [ref=e65]
+          - generic [ref=e66]:
+            - generic [ref=e67]: "Stock: 50"
+            - generic [ref=e68]: ₹25.00
+        - generic [ref=e69] [cursor=pointer]:
+          - heading "BillTest1766652649719" [level=4] [ref=e70]
+          - generic [ref=e71]:
+            - generic [ref=e72]: "Stock: 50"
+            - generic [ref=e73]: ₹100.00
+        - generic [ref=e74] [cursor=pointer]:
+          - heading "Multi1_1766652668748" [level=4] [ref=e75]
+          - generic [ref=e76]:
+            - generic [ref=e77]: "Stock: 20"
+            - generic [ref=e78]: ₹50.00
+        - generic [ref=e79] [cursor=pointer]:
+          - heading "Multi2_1766652670016" [level=4] [ref=e80]
+          - generic [ref=e81]:
+            - generic [ref=e82]: "Stock: 20"
+            - generic [ref=e83]: ₹100.00
+        - generic [ref=e84] [cursor=pointer]:
+          - heading "QtyTest1766652677329" [level=4] [ref=e85]
+          - generic [ref=e86]:
+            - generic [ref=e87]: "Stock: 100"
+            - generic [ref=e88]: ₹50.00
+        - generic [ref=e89] [cursor=pointer]:
+          - heading "RemoveTest1766652698668" [level=4] [ref=e90]
+          - generic [ref=e91]:
+            - generic [ref=e92]: "Stock: 10"
+            - generic [ref=e93]: ₹25.00
+        - generic [ref=e94] [cursor=pointer]:
+          - heading "Workflow1766652708273" [level=4] [ref=e95]
+          - generic [ref=e96]:
+            - generic [ref=e97]: "Stock: 50"
+            - generic [ref=e98]: ₹100.00
+        - generic [ref=e99] [cursor=pointer]:
+          - heading "Test Medicine 1766652718621" [level=4] [ref=e100]
+          - generic [ref=e101]:
+            - generic [ref=e102]: "Stock: 100"
+            - generic [ref=e103]: ₹50.00
+        - generic [ref=e104] [cursor=pointer]:
+          - heading "No Discount Med 1766652721536" [level=4] [ref=e105]
+          - generic [ref=e106]:
+            - generic [ref=e107]: "Stock: 50"
+            - generic [ref=e108]: ₹25.00
+        - generic [ref=e109] [cursor=pointer]:
+          - heading "SearchTest1766652724777" [level=4] [ref=e110]
+          - generic [ref=e111]:
+            - generic [ref=e112]: "Stock: 10"
+            - generic [ref=e113]: ₹10.00
+        - generic [ref=e114] [cursor=pointer]:
+          - heading "LowStock1766652732487" [level=4] [ref=e115]
+          - generic [ref=e116]:
+            - generic [ref=e117]: "Stock: 5"
+            - generic [ref=e118]: ₹10.00
+        - generic [ref=e119] [cursor=pointer]:
+          - heading "BillTest1766653291570" [level=4] [ref=e120]
+          - generic [ref=e121]:
+            - generic [ref=e122]: "Stock: 50"
+            - generic [ref=e123]: ₹100.00
+        - generic [ref=e124] [cursor=pointer]:
+          - heading "Multi1_1766653310594" [level=4] [ref=e125]
+          - generic [ref=e126]:
+            - generic [ref=e127]: "Stock: 20"
+            - generic [ref=e128]: ₹50.00
+        - generic [ref=e129] [cursor=pointer]:
+          - heading "Multi2_1766653313867" [level=4] [ref=e130]
+          - generic [ref=e131]:
+            - generic [ref=e132]: "Stock: 20"
+            - generic [ref=e133]: ₹100.00
+        - generic [ref=e134] [cursor=pointer]:
+          - heading "QtyTest1766653321271" [level=4] [ref=e135]
+          - generic [ref=e136]:
+            - generic [ref=e137]: "Stock: 100"
+            - generic [ref=e138]: ₹50.00
+        - generic [ref=e139] [cursor=pointer]:
+          - heading "RemoveTest1766653326706" [level=4] [ref=e140]
+          - generic [ref=e141]:
+            - generic [ref=e142]: "Stock: 10"
+            - generic [ref=e143]: ₹25.00
+        - generic [ref=e144] [cursor=pointer]:
+          - heading "Workflow1766653334170" [level=4] [ref=e145]
+          - generic [ref=e146]:
+            - generic [ref=e147]: "Stock: 50"
+            - generic [ref=e148]: ₹100.00
+        - generic [ref=e149] [cursor=pointer]:
+          - heading "Test Medicine 1766653374856" [level=4] [ref=e150]
+          - generic [ref=e151]:
+            - generic [ref=e152]: "Stock: 100"
+            - generic [ref=e153]: ₹50.00
+        - generic [ref=e154] [cursor=pointer]:
+          - heading "No Discount Med 1766653379664" [level=4] [ref=e155]
+          - generic [ref=e156]:
+            - generic [ref=e157]: "Stock: 50"
+            - generic [ref=e158]: ₹25.00
+        - generic [ref=e159] [cursor=pointer]:
+          - heading "SearchTest1766653382328" [level=4] [ref=e160]
+          - generic [ref=e161]:
+            - generic [ref=e162]: "Stock: 10"
+            - generic [ref=e163]: ₹10.00
+        - generic [ref=e164] [cursor=pointer]:
+          - heading "LowStock1766653390679" [level=4] [ref=e165]
+          - generic [ref=e166]:
+            - generic [ref=e167]: "Stock: 5"
+            - generic [ref=e168]: ₹10.00
+        - generic [ref=e169] [cursor=pointer]:
+          - heading "BillTest1766653632020" [level=4] [ref=e170]
+          - generic [ref=e171]:
+            - generic [ref=e172]: "Stock: 49"
+            - generic [ref=e173]: ₹100.00
+        - generic [ref=e174] [cursor=pointer]:
+          - heading "Multi1_1766653645903" [level=4] [ref=e175]
+          - generic [ref=e176]:
+            - generic [ref=e177]: "Stock: 20"
+            - generic [ref=e178]: ₹50.00
+        - generic [ref=e179] [cursor=pointer]:
+          - heading "Multi2_1766653646925" [level=4] [ref=e180]
+          - generic [ref=e181]:
+            - generic [ref=e182]: "Stock: 20"
+            - generic [ref=e183]: ₹100.00
+        - generic [ref=e184] [cursor=pointer]:
+          - heading "QtyTest1766653656188" [level=4] [ref=e185]
+          - generic [ref=e186]:
+            - generic [ref=e187]: "Stock: 100"
+            - generic [ref=e188]: ₹50.00
+        - generic [ref=e189] [cursor=pointer]:
+          - heading "RemoveTest1766653659576" [level=4] [ref=e190]
+          - generic [ref=e191]:
+            - generic [ref=e192]: "Stock: 10"
+            - generic [ref=e193]: ₹25.00
+        - generic [ref=e194] [cursor=pointer]:
+          - heading "Workflow1766653666480" [level=4] [ref=e195]
+          - generic [ref=e196]:
+            - generic [ref=e197]: "Stock: 45"
+            - generic [ref=e198]: ₹100.00
+        - generic [ref=e199] [cursor=pointer]:
+          - heading "Test Medicine 1766653675924" [level=4] [ref=e200]
+          - generic [ref=e201]:
+            - generic [ref=e202]: "Stock: 100"
+            - generic [ref=e203]: ₹50.00
+        - generic [ref=e204] [cursor=pointer]:
+          - heading "No Discount Med 1766653678941" [level=4] [ref=e205]
+          - generic [ref=e206]:
+            - generic [ref=e207]: "Stock: 50"
+            - generic [ref=e208]: ₹25.00
+        - generic [ref=e209] [cursor=pointer]:
+          - heading "SearchTest1766653681977" [level=4] [ref=e210]
+          - generic [ref=e211]:
+            - generic [ref=e212]: "Stock: 10"
+            - generic [ref=e213]: ₹10.00
+        - generic [ref=e214] [cursor=pointer]:
+          - heading "LowStock1766653690805" [level=4] [ref=e215]
+          - generic [ref=e216]:
+            - generic [ref=e217]: "Stock: 5"
+            - generic [ref=e218]: ₹10.00
+        - generic [ref=e219] [cursor=pointer]:
+          - heading "BillTest1766654829626" [level=4] [ref=e220]
+          - generic [ref=e221]:
+            - generic [ref=e222]: "Stock: 49"
+            - generic [ref=e223]: ₹100.00
+        - generic [ref=e224] [cursor=pointer]:
+          - heading "Multi1_1766654836456" [level=4] [ref=e225]
+          - generic [ref=e226]:
+            - generic [ref=e227]: "Stock: 20"
+            - generic [ref=e228]: ₹50.00
+        - generic [ref=e229] [cursor=pointer]:
+          - heading "Multi2_1766654838042" [level=4] [ref=e230]
+          - generic [ref=e231]:
+            - generic [ref=e232]: "Stock: 20"
+            - generic [ref=e233]: ₹100.00
+        - generic [ref=e234] [cursor=pointer]:
+          - heading "QtyTest1766654845231" [level=4] [ref=e235]
+          - generic [ref=e236]:
+            - generic [ref=e237]: "Stock: 100"
+            - generic [ref=e238]: ₹50.00
+        - generic [ref=e239] [cursor=pointer]:
+          - heading "RemoveTest1766654848861" [level=4] [ref=e240]
+          - generic [ref=e241]:
+            - generic [ref=e242]: "Stock: 10"
+            - generic [ref=e243]: ₹25.00
+        - generic [ref=e244] [cursor=pointer]:
+          - heading "Workflow1766654857353" [level=4] [ref=e245]
+          - generic [ref=e246]:
+            - generic [ref=e247]: "Stock: 45"
+            - generic [ref=e248]: ₹100.00
+        - generic [ref=e249] [cursor=pointer]:
+          - heading "Test Medicine 1766654867053" [level=4] [ref=e250]
+          - generic [ref=e251]:
+            - generic [ref=e252]: "Stock: 100"
+            - generic [ref=e253]: ₹50.00
+        - generic [ref=e254] [cursor=pointer]:
+          - heading "No Discount Med 1766654870355" [level=4] [ref=e255]
+          - generic [ref=e256]:
+            - generic [ref=e257]: "Stock: 50"
+            - generic [ref=e258]: ₹25.00
+        - generic [ref=e259] [cursor=pointer]:
+          - heading "SearchTest1766654874145" [level=4] [ref=e260]
+          - generic [ref=e261]:
+            - generic [ref=e262]: "Stock: 10"
+            - generic [ref=e263]: ₹10.00
+        - generic [ref=e264] [cursor=pointer]:
+          - heading "LowStock1766654881953" [level=4] [ref=e265]
+          - generic [ref=e266]:
+            - generic [ref=e267]: "Stock: 5"
+            - generic [ref=e268]: ₹10.00
+        - generic [ref=e269] [cursor=pointer]:
+          - heading "Test Medicine 1766657237003" [level=4] [ref=e270]
+          - generic [ref=e271]:
+            - generic [ref=e272]: "Stock: 100"
+            - generic [ref=e273]: ₹50.00
+        - generic [ref=e274] [cursor=pointer]:
+          - heading "No Discount Med 1766657242464" [level=4] [ref=e275]
+          - generic [ref=e276]:
+            - generic [ref=e277]: "Stock: 50"
+            - generic [ref=e278]: ₹25.00
+        - generic [ref=e279] [cursor=pointer]:
+          - heading "SearchTest1766657246709" [level=4] [ref=e280]
+          - generic [ref=e281]:
+            - generic [ref=e282]: "Stock: 10"
+            - generic [ref=e283]: ₹10.00
+        - generic [ref=e284] [cursor=pointer]:
+          - heading "LowStock1766657257636" [level=4] [ref=e285]
+          - generic [ref=e286]:
+            - generic [ref=e287]: "Stock: 5"
+            - generic [ref=e288]: ₹10.00
+        - generic [ref=e289] [cursor=pointer]:
+          - heading "LocTest1766657261163" [level=4] [ref=e290]
+          - generic [ref=e291]:
+            - generic [ref=e292]: "Stock: 100"
+            - generic [ref=e293]: ₹50.00
+        - generic [ref=e294] [cursor=pointer]:
+          - heading "Test Medicine 1766657647646" [level=4] [ref=e295]
+          - generic [ref=e296]:
+            - generic [ref=e297]: "Stock: 100"
+            - generic [ref=e298]: ₹50.00
+        - generic [ref=e299] [cursor=pointer]:
+          - heading "No Discount Med 1766657653058" [level=4] [ref=e300]
+          - generic [ref=e301]:
+            - generic [ref=e302]: "Stock: 50"
+            - generic [ref=e303]: ₹25.00
+        - generic [ref=e304] [cursor=pointer]:
+          - heading "SearchTest1766657656971" [level=4] [ref=e305]
+          - generic [ref=e306]:
+            - generic [ref=e307]: "Stock: 10"
+            - generic [ref=e308]: ₹10.00
+        - generic [ref=e309] [cursor=pointer]:
+          - heading "LowStock1766657665387" [level=4] [ref=e310]
+          - generic [ref=e311]:
+            - generic [ref=e312]: "Stock: 5"
+            - generic [ref=e313]: ₹10.00
+        - generic [ref=e314] [cursor=pointer]:
+          - heading "LocTest1766657668493" [level=4] [ref=e315]
+          - generic [ref=e316]:
+            - generic [ref=e317]: "Stock: 100"
+            - generic [ref=e318]: ₹50.00
+        - generic [ref=e319] [cursor=pointer]:
+          - heading "Aoxycillin" [level=4] [ref=e320]
+          - generic [ref=e321]:
+            - generic [ref=e322]: "Stock: 12"
+            - generic [ref=e323]: ₹123.00
+        - generic [ref=e324] [cursor=pointer]:
+          - heading "Aoxycillin" [level=4] [ref=e325]
+          - generic [ref=e326]:
+            - generic [ref=e327]: "Stock: 12"
+            - generic [ref=e328]: ₹123.00
+        - generic [ref=e329] [cursor=pointer]:
+          - heading "Aoxycillin" [level=4] [ref=e330]
+          - generic [ref=e331]:
+            - generic [ref=e332]: "Stock: 12"
+            - generic [ref=e333]: ₹123.00
+        - generic [ref=e334] [cursor=pointer]:
+          - heading "BillTest1766658686328" [level=4] [ref=e335]
+          - generic [ref=e336]:
+            - generic [ref=e337]: "Stock: 49"
+            - generic [ref=e338]: ₹100.00
+        - generic [ref=e339] [cursor=pointer]:
+          - heading "Multi1_1766658700077" [level=4] [ref=e340]
+          - generic [ref=e341]:
+            - generic [ref=e342]: "Stock: 20"
+            - generic [ref=e343]: ₹50.00
+        - generic [ref=e344] [cursor=pointer]:
+          - heading "Multi2_1766658701682" [level=4] [ref=e345]
+          - generic [ref=e346]:
+            - generic [ref=e347]: "Stock: 20"
+            - generic [ref=e348]: ₹100.00
+    - generic [ref=e349]:
+      - generic [ref=e350]:
+        - heading "Current Bill" [level=2] [ref=e351]
+        - textbox "Customer Name" [ref=e352]: Jane Smith
+      - generic [ref=e353]:
+        - generic [ref=e354]:
+          - generic [ref=e355]:
+            - generic [ref=e356]: Test Medicine 1766606765200
+            - generic [ref=e357]: ₹50.00 x 1
+          - generic [ref=e358]:
+            - spinbutton [ref=e359]: "1"
+            - button [ref=e360] [cursor=pointer]:
+              - img [ref=e361]
+        - generic [ref=e364]:
+          - generic [ref=e365]:
+            - generic [ref=e366]: No Discount Med 1766606781644
+            - generic [ref=e367]: ₹25.00 x 1
+          - generic [ref=e368]:
+            - spinbutton [ref=e369]: "1"
+            - button [ref=e370] [cursor=pointer]:
+              - img [ref=e371]
+      - generic [ref=e374]:
+        - generic [ref=e375]:
+          - generic [ref=e376]: "Total:"
+          - generic [ref=e377]: ₹ 75.00
+        - button "Processing..." [disabled] [ref=e378]:
+          - generic [ref=e379]: Processing...
+```
