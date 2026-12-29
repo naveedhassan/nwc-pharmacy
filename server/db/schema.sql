@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS medicines (
     price_inr DECIMAL(10, 2) NOT NULL,
     expiry_date DATE,
     discount_percentage DECIMAL(5, 2) DEFAULT 0,
-    location VARCHAR(100)
+    location VARCHAR(100),
+    min_stock_level INTEGER DEFAULT 10
 );
 
 CREATE TABLE IF NOT EXISTS invoices (
@@ -52,7 +53,6 @@ CREATE TABLE IF NOT EXISTS products (
     base_price_inr DECIMAL(10, 2),
     manufacturer TEXT,
     is_active BOOLEAN DEFAULT TRUE,
-    min_stock_level INTEGER DEFAULT 10,
     supplier_id INTEGER REFERENCES suppliers(id)
 );
 
