@@ -28,7 +28,10 @@ CREATE TABLE IF NOT EXISTS invoice_items (
     invoice_id INT REFERENCES invoices(id),
     medicine_id INT REFERENCES medicines(id),
     quantity INT NOT NULL,
-    price_at_sale DECIMAL(10, 2) NOT NULL
+    price_at_sale DECIMAL(10, 2) NOT NULL,
+    discount_percentage DECIMAL(5, 2) DEFAULT 0,
+    cgst_amount DECIMAL(10, 2) DEFAULT 0,
+    sgst_amount DECIMAL(10, 2) DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS products (
