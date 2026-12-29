@@ -101,7 +101,7 @@ export default function Billing() {
     };
 
     const calculateSubtotal = () => {
-        return cart.reduce((total, item) => calculateItemTaxable(item), 0);
+        return cart.reduce((total, item) => total + calculateItemTaxable(item), 0);
     };
 
     const calculateTotalCgst = () => {
