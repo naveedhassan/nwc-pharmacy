@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Printer, Search } from 'lucide-react';
+import { Plus, Trash2, Printer, Search, X } from 'lucide-react';
+import ThermalInvoice from '../components/ThermalInvoice';
 
 export default function Billing() {
     const [medicines, setMedicines] = useState([]);
@@ -8,6 +9,8 @@ export default function Billing() {
     const [customerName, setCustomerName] = useState('');
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState('');
+    const [createdInvoiceId, setCreatedInvoiceId] = useState(null);
+    const [printData, setPrintData] = useState(null);
 
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(0);
@@ -124,15 +127,14 @@ export default function Billing() {
 
             const data = await res.json();
             if (data.success) {
-                // Wait a moment to show processing state before success
+                const invId = data.invoiceId;
+                setCreatedInvoiceId(invId);
                 setTimeout(() => {
-                    setSuccess(`Invoice #${data.invoiceId} Created!`);
+                    setSuccess(`Invoice #${invId} Created!`);
                     setCart([]);
                     setCustomerName('');
                     setPaymentMethod('Cash');
                     fetchMedicines(page, searchTerm);
-                    // Note: We do NOT set loading(false) here. 
-                    // It stays true so the modal waits for user to click Close.
                 }, 1000);
             } else {
                 alert('Error: ' + data.error);
@@ -149,6 +151,18 @@ export default function Billing() {
 
     return (
         <div className="flex h-[calc(100vh-theme(spacing.24))] gap-6">
+            <style>{`
+                @keyframes fadeIn {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+                .animate-fade-in {
+                    animation: fadeIn 0.2s ease-out;
+                }
+                @media print {
+                    .no-print { display: none !important; }
+                }
+            `}</style>
             {/* Product Selection */}
             <div className="w-2/3 bg-white rounded-xl shadow-md flex flex-col">
                 <div className="p-4 border-b">
@@ -319,13 +333,42 @@ export default function Billing() {
                                 <h3 className="text-xl font-bold text-gray-800">Payment Successful!</h3>
                                 <p className="text-gray-600 mt-2">{success}</p>
                                 <button
-                                    onClick={() => { setSuccess(''); setLoading(false); }}
+                                    onClick={async () => {
+                                        setLoading(false);
+                                        setSuccess('');
+                                        try {
+                                            const res = await fetch(`/api/invoices/${createdInvoiceId}/print`);
+                                            if (!res.ok) throw new Error('Failed');
+                                            const data = await res.json();
+                                            setPrintData(data);
+                                        } catch (err) {
+                                            console.error(err);
+                                        }
+                                    }}
                                     className="mt-6 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 font-medium w-full"
                                 >
                                     Close & Print
                                 </button>
                             </div>
                         )}
+                    </div>
+                </div>
+            )}
+
+            {printData && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 animate-fade-in overflow-y-auto">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden">
+                        <div className="p-2 bg-gray-100 flex justify-end no-print">
+                            <button onClick={() => setPrintData(null)} className="text-gray-400 hover:text-gray-600 p-2">
+                                <X size={20} />
+                            </button>
+                        </div>
+                        <ThermalInvoice
+                            pharmacy={printData.pharmacy}
+                            invoice={printData.invoice}
+                            items={printData.items}
+                            onClose={() => setPrintData(null)}
+                        />
                     </div>
                 </div>
             )}

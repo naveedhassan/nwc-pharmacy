@@ -11,6 +11,7 @@ export default function Invoices() {
     const [total, setTotal] = useState(0);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
     const [invoiceItems, setInvoiceItems] = useState([]);
+    const [invoicePharmacy, setInvoicePharmacy] = useState(null);
     const [printInvoice, setPrintInvoice] = useState(null);
     const [printItems, setPrintItems] = useState([]);
     const [pharmacy, setPharmacy] = useState(null);
@@ -45,11 +46,16 @@ export default function Invoices() {
 
     const handleViewInvoice = async (id) => {
         try {
-            const res = await fetch(`/api/invoices/${id}`);
-            if (!res.ok) throw new Error('Failed to fetch');
-            const data = await res.json();
+            const [invRes, settingsRes] = await Promise.all([
+                fetch(`/api/invoices/${id}`),
+                fetch('/api/settings')
+            ]);
+            if (!invRes.ok) throw new Error('Failed to fetch');
+            const data = await invRes.json();
+            const settings = await settingsRes.json();
             setSelectedInvoice(data.invoice);
             setInvoiceItems(data.items);
+            setInvoicePharmacy(settings);
         } catch (error) {
             console.error('Error fetching invoice details:', error);
             alert('Failed to load invoice details');
@@ -229,8 +235,16 @@ export default function Invoices() {
             {selectedInvoice && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 animate-fade-in">
                     <div id="invoice-modal-content" className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-                        <div className="p-6 border-b flex justify-between items-center bg-gray-50">
-                            <div>
+                        <div className="p-6 border-b flex justify-between items-start bg-gray-50">
+                            <div className="flex-1">
+                                {invoicePharmacy?.pharmacy_name && (
+                                    <div className="mb-3 pb-3 border-b border-gray-200 print:border-gray-300">
+                                        <h3 className="text-lg font-bold text-gray-800">{invoicePharmacy.pharmacy_name}</h3>
+                                        {invoicePharmacy.address && <p className="text-sm text-gray-600">{invoicePharmacy.address}</p>}
+                                        {invoicePharmacy.pharmacy_gstin && <p className="text-xs text-gray-500">GSTIN: {invoicePharmacy.pharmacy_gstin}</p>}
+                                        {invoicePharmacy.drug_licence_number && <p className="text-xs text-gray-500">Drug Licence: {invoicePharmacy.drug_licence_number}</p>}
+                                    </div>
+                                )}
                                 <h2 className="text-xl font-bold text-gray-800">Invoice #{selectedInvoice.id}</h2>
                                 <p className="text-sm text-gray-500">{new Date(selectedInvoice.created_at).toLocaleDateString()} {new Date(selectedInvoice.created_at).toLocaleTimeString()}</p>
                                 <p className="text-sm mt-1">Payment: <strong>{selectedInvoice.payment_method || 'Cash'}</strong></p>
@@ -324,6 +338,10 @@ export default function Invoices() {
                         </div>
 
                         <div className="p-4 border-t bg-gray-50 flex justify-end space-x-3 no-print">
+                            <button onClick={() => { const id = selectedInvoice.id; closeDetails(); handlePrintReceipt(id); }} className="flex items-center space-x-2 px-4 py-2 border rounded-lg text-green-600 hover:bg-white hover:border-green-400 transition-colors">
+                                <Printer size={18} />
+                                <span>Print Receipt</span>
+                            </button>
                             <button onClick={() => window.print()} className="flex items-center space-x-2 px-4 py-2 border rounded-lg text-gray-600 hover:bg-white hover:border-gray-400 transition-colors">
                                 <Printer size={18} />
                                 <span>Print</span>
