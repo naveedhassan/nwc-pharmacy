@@ -131,15 +131,15 @@ app.get('/api/products', async (req, res) => {
 });
 
 app.post('/api/products', async (req, res) => {
-    const { name, description, base_price_inr, manufacturer } = req.body;
+    const { name, description, base_price_inr, manufacturer, hsn_code, gst_rate } = req.body;
     try {
         const result = await pool.query(
-            'INSERT INTO products (name, description, base_price_inr, manufacturer, is_active) VALUES ($1, $2, $3, $4, true) RETURNING *',
-            [name, description, base_price_inr, manufacturer]
+            'INSERT INTO products (name, description, base_price_inr, manufacturer, is_active, hsn_code, gst_rate) VALUES ($1, $2, $3, $4, true, $5, $6) RETURNING *',
+            [name, description, base_price_inr, manufacturer, hsn_code || null, gst_rate || null]
         );
         res.json(result.rows[0]);
     } catch (err) {
-        if (err.code === '23505') { // Unique violation
+        if (err.code === '23505') {
             return res.status(400).json({ error: 'Product with this name already exists' });
         }
         res.status(500).json({ error: err.message });
@@ -148,7 +148,7 @@ app.post('/api/products', async (req, res) => {
 
 app.put('/api/products/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, description, base_price_inr, manufacturer, is_active } = req.body;
+    const { name, description, base_price_inr, manufacturer, is_active, hsn_code, gst_rate } = req.body;
     try {
         const result = await pool.query(
             `UPDATE products 
@@ -156,9 +156,11 @@ app.put('/api/products/:id', async (req, res) => {
                  description = COALESCE($2, description), 
                  base_price_inr = COALESCE($3, base_price_inr), 
                  manufacturer = COALESCE($4, manufacturer), 
-                 is_active = COALESCE($5, is_active)
-             WHERE id = $6 RETURNING *`,
-            [name, description, base_price_inr, manufacturer, is_active, id]
+                 is_active = COALESCE($5, is_active),
+                 hsn_code = COALESCE($6, hsn_code),
+                 gst_rate = COALESCE($7, gst_rate)
+             WHERE id = $8 RETURNING *`,
+            [name, description, base_price_inr, manufacturer, is_active, hsn_code, gst_rate, id]
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Product not found' });
         res.json(result.rows[0]);
@@ -355,9 +357,10 @@ app.get('/api/invoices/:id', async (req, res) => {
         }
 
         const itemsResult = await pool.query(
-            `SELECT ii.*, m.name as medicine_name 
+            `SELECT ii.*, m.name as medicine_name, p.hsn_code, p.gst_rate
              FROM invoice_items ii 
              JOIN medicines m ON ii.medicine_id = m.id 
+             LEFT JOIN products p ON m.product_id = p.id
              WHERE ii.invoice_id = $1`,
             [id]
         );
@@ -372,18 +375,31 @@ app.get('/api/invoices/:id', async (req, res) => {
 });
 
 app.post('/api/invoices', async (req, res) => {
-    const { customer_name, items, payment_method } = req.body; // items: [{ medicine_id, quantity }]
+    const { customer_name, items, payment_method } = req.body;
     const client = await pool.connect();
 
     try {
         await client.query('BEGIN');
 
-        // Calculate total
+        // Get GST rate from pharmacy settings
+        const settingsRes = await client.query('SELECT gst_rate FROM pharmacy_settings WHERE id = 1');
+        const defaultGstRate = settingsRes.rows.length > 0 && settingsRes.rows[0].gst_rate
+            ? parseInt(settingsRes.rows[0].gst_rate) : 0;
+
         let total = 0;
+        let cgstTotal = 0;
+        let sgstTotal = 0;
         const invoiceItems = [];
 
         for (const item of items) {
-            const medRes = await client.query('SELECT price_inr, stock_quantity, discount_percentage FROM medicines WHERE id = $1', [item.medicine_id]);
+            const medRes = await client.query(
+                `SELECT m.price_inr, m.stock_quantity, m.discount_percentage, m.product_id,
+                        p.gst_rate as product_gst_rate
+                 FROM medicines m
+                 LEFT JOIN products p ON m.product_id = p.id
+                 WHERE m.id = $1`,
+                [item.medicine_id]
+            );
             if (medRes.rows.length === 0) throw new Error(`Medicine ${item.medicine_id} not found`);
             const med = medRes.rows[0];
 
@@ -392,31 +408,38 @@ app.post('/api/invoices', async (req, res) => {
             const basePrice = parseFloat(med.price_inr);
             const discount = parseFloat(med.discount_percentage || 0);
             const discountedPrice = basePrice - (basePrice * (discount / 100));
+            const lineTotal = discountedPrice * item.quantity;
 
-            total += discountedPrice * item.quantity;
-            invoiceItems.push({ ...item, price: discountedPrice, discount });
+            // Determine GST rate: product-level overrides default
+            const gstRate = med.product_gst_rate || defaultGstRate;
+            const halfGst = gstRate / 2;
+            const baseTotal = gstRate > 0 ? lineTotal / (1 + gstRate / 100) : lineTotal;
+            const cgst = gstRate > 0 ? baseTotal * (halfGst / 100) : 0;
+            const sgst = gstRate > 0 ? baseTotal * (halfGst / 100) : 0;
 
-            // Deduct stock
+            total += lineTotal;
+            cgstTotal += cgst;
+            sgstTotal += sgst;
+            invoiceItems.push({ ...item, price: discountedPrice, discount, cgst, sgst, gstRate });
+
             await client.query('UPDATE medicines SET stock_quantity = stock_quantity - $1 WHERE id = $2', [item.quantity, item.medicine_id]);
         }
 
-        // Create Invoice
         const invRes = await client.query(
-            'INSERT INTO invoices (customer_name, total_amount_inr, payment_method) VALUES ($1, $2, $3) RETURNING id',
-            [customer_name, total, payment_method || 'Cash']
+            'INSERT INTO invoices (customer_name, total_amount_inr, cgst_total, sgst_total, gst_rate, payment_method) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+            [customer_name, total, cgstTotal, sgstTotal, defaultGstRate, payment_method || 'Cash']
         );
         const invoiceId = invRes.rows[0].id;
 
-        // Create Invoice Items
         for (const item of invoiceItems) {
             await client.query(
-                'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage) VALUES ($1, $2, $3, $4, $5)',
-                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount]
+                'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage, cgst_amount, sgst_amount) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount, item.cgst, item.sgst]
             );
         }
 
         await client.query('COMMIT');
-        res.json({ success: true, invoiceId, total: total.toFixed(2) });
+        res.json({ success: true, invoiceId, total: total.toFixed(2), cgst_total: cgstTotal.toFixed(2), sgst_total: sgstTotal.toFixed(2) });
     } catch (e) {
         await client.query('ROLLBACK');
         res.status(500).json({ error: e.message });
@@ -658,6 +681,70 @@ app.get('/api/dashboard/expiring-soon', async (req, res) => {
     try {
         const result = await pool.query("SELECT * FROM medicines WHERE expiry_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days' ORDER BY expiry_date ASC LIMIT 5");
         res.json(result.rows);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Settings endpoints
+app.get('/api/settings', async (req, res) => {
+    try {
+        const result = await pool.query('SELECT * FROM pharmacy_settings LIMIT 1');
+        if (result.rows.length === 0) {
+            return res.json({ pharmacy_name: '', pharmacy_gstin: '', drug_licence_number: '', address: '' });
+        }
+        res.json(result.rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/settings', async (req, res) => {
+    const { pharmacy_name, pharmacy_gstin, drug_licence_number, address } = req.body;
+    try {
+        const result = await pool.query(
+            `INSERT INTO pharmacy_settings (id, pharmacy_name, pharmacy_gstin, drug_licence_number, address)
+             VALUES (1, $1, $2, $3, $4)
+             ON CONFLICT (id) DO UPDATE SET
+               pharmacy_name = COALESCE(NULLIF(EXCLUDED.pharmacy_name, ''), pharmacy_settings.pharmacy_name),
+               pharmacy_gstin = COALESCE(NULLIF(EXCLUDED.pharmacy_gstin, ''), pharmacy_settings.pharmacy_gstin),
+               drug_licence_number = COALESCE(NULLIF(EXCLUDED.drug_licence_number, ''), pharmacy_settings.drug_licence_number),
+               address = COALESCE(NULLIF(EXCLUDED.address, ''), pharmacy_settings.address),
+               updated_at = CURRENT_TIMESTAMP
+             RETURNING *`,
+            [pharmacy_name || '', pharmacy_gstin || '', drug_licence_number || '', address || '']
+        );
+        res.json(result.rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Print endpoint: returns invoice data with pharmacy info and GST breakdown
+app.get('/api/invoices/:id/print', async (req, res) => {
+    const { id } = req.params;
+    try {
+        const invoiceResult = await pool.query('SELECT * FROM invoices WHERE id = $1', [id]);
+        if (invoiceResult.rows.length === 0) {
+            return res.status(404).json({ error: 'Invoice not found' });
+        }
+
+        const settingsResult = await pool.query('SELECT * FROM pharmacy_settings LIMIT 1');
+
+        const itemsResult = await pool.query(
+            `SELECT ii.*, m.name as medicine_name, p.hsn_code, p.gst_rate
+             FROM invoice_items ii 
+             JOIN medicines m ON ii.medicine_id = m.id 
+             LEFT JOIN products p ON m.product_id = p.id
+             WHERE ii.invoice_id = $1`,
+            [id]
+        );
+
+        res.json({
+            pharmacy: settingsResult.rows[0] || { pharmacy_name: '', pharmacy_gstin: '', drug_licence_number: '', address: '' },
+            invoice: invoiceResult.rows[0],
+            items: itemsResult.rows
+        });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

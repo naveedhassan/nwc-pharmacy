@@ -1,0 +1,2 @@
+ALTER TABLE products ADD COLUMN IF NOT EXISTS hsn_code VARCHAR(10);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS gst_rate INTEGER CHECK (gst_rate IS NULL OR gst_rate IN (0, 5, 12, 18));
