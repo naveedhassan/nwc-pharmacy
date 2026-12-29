@@ -13,7 +13,7 @@ export default function Products() {
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
-    const [formData, setFormData] = useState({ name: '', description: '', base_price_inr: '', manufacturer: '' });
+    const [formData, setFormData] = useState({ name: '', description: '', base_price_inr: '', manufacturer: '', schedule_flag: 'none' });
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
@@ -71,7 +71,7 @@ export default function Products() {
             if (response.ok) {
                 setShowModal(false);
                 setEditingId(null);
-                setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '' });
+                setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '', schedule_flag: 'none' });
                 fetchProducts();
             } else {
                 const data = await response.json();
@@ -91,7 +91,8 @@ export default function Products() {
             name: product.name,
             description: product.description || '',
             base_price_inr: product.base_price_inr || '',
-            manufacturer: product.manufacturer || ''
+            manufacturer: product.manufacturer || '',
+            schedule_flag: product.schedule_flag || 'none'
         });
         setShowModal(true);
     };
@@ -117,7 +118,7 @@ export default function Products() {
                 <button
                     onClick={() => {
                         setEditingId(null);
-                        setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '' });
+                        setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '', schedule_flag: 'none' });
                         setShowModal(true);
                     }}
                     className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
@@ -167,6 +168,7 @@ export default function Products() {
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Schedule</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Manufacturer</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ref. Price (INR)</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -174,9 +176,9 @@ export default function Products() {
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {loading ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">Loading products...</td></tr>
+                                <tr><td colSpan="6" className="px-6 py-10 text-center text-gray-500">Loading products...</td></tr>
                             ) : products.length === 0 ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">No products found</td></tr>
+                                <tr><td colSpan="6" className="px-6 py-10 text-center text-gray-500">No products found</td></tr>
                             ) : (
                                 products.map((product) => (
                                     <tr key={product.id} className={`hover:bg-gray-50 ${!product.is_active ? 'bg-gray-25 opacity-75' : ''}`}>
@@ -192,6 +194,15 @@ export default function Products() {
                                             )}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{product.name}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                                product.schedule_flag === 'H1' ? 'bg-red-100 text-red-800' :
+                                                product.schedule_flag === 'H' ? 'bg-yellow-100 text-yellow-800' :
+                                                'bg-gray-100 text-gray-800'
+                                            }`}>
+                                                {product.schedule_flag === 'none' ? 'None' : product.schedule_flag}
+                                            </span>
+                                        </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{product.manufacturer || '-'}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">₹{product.base_price_inr}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
@@ -229,6 +240,14 @@ export default function Products() {
                             <div>
                                 <label className="block text-sm font-medium text-gray-700">Base Price (INR)</label>
                                 <input type="number" name="base_price_inr" step="0.01" required className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.base_price_inr} onChange={handleInputChange} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Schedule Classification</label>
+                                <select name="schedule_flag" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.schedule_flag} onChange={handleInputChange}>
+                                    <option value="none">None (General)</option>
+                                    <option value="H">Schedule H</option>
+                                    <option value="H1">Schedule H1</option>
+                                </select>
                             </div>
                             <div className="flex justify-end space-x-3 mt-6">
                                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>

@@ -50,17 +50,17 @@ app.get('/api/medicines', async (req, res) => {
     try {
         const { page = 1, limit = 10, search = '' } = req.query;
         const offset = (page - 1) * limit;
-        let query = 'SELECT * FROM medicines';
-        let countQuery = 'SELECT COUNT(*) FROM medicines';
+        let query = 'SELECT m.*, p.schedule_flag FROM medicines m LEFT JOIN products p ON m.product_id = p.id';
+        let countQuery = 'SELECT COUNT(*) FROM medicines m';
         const params = [];
 
         if (search) {
-            query += ' WHERE name ILIKE $1 OR batch_number ILIKE $1';
-            countQuery += ' WHERE name ILIKE $1 OR batch_number ILIKE $1';
+            query += ' WHERE m.name ILIKE $1 OR m.batch_number ILIKE $1';
+            countQuery += ' WHERE m.name ILIKE $1 OR m.batch_number ILIKE $1';
             params.push(`%${search}%`);
         }
 
-        query += ` ORDER BY id LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+        query += ' ORDER BY m.id LIMIT $' + (params.length + 1) + ' OFFSET $' + (params.length + 2);
         const queryParams = [...params, limit, offset];
 
         const [result, countResult] = await Promise.all([
@@ -131,11 +131,11 @@ app.get('/api/products', async (req, res) => {
 });
 
 app.post('/api/products', async (req, res) => {
-    const { name, description, base_price_inr, manufacturer } = req.body;
+    const { name, description, base_price_inr, manufacturer, schedule_flag } = req.body;
     try {
         const result = await pool.query(
-            'INSERT INTO products (name, description, base_price_inr, manufacturer, is_active) VALUES ($1, $2, $3, $4, true) RETURNING *',
-            [name, description, base_price_inr, manufacturer]
+            'INSERT INTO products (name, description, base_price_inr, manufacturer, is_active, schedule_flag) VALUES ($1, $2, $3, $4, true, $5) RETURNING *',
+            [name, description, base_price_inr, manufacturer, schedule_flag || 'none']
         );
         res.json(result.rows[0]);
     } catch (err) {
@@ -148,7 +148,7 @@ app.post('/api/products', async (req, res) => {
 
 app.put('/api/products/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, description, base_price_inr, manufacturer, is_active } = req.body;
+    const { name, description, base_price_inr, manufacturer, is_active, schedule_flag } = req.body;
     try {
         const result = await pool.query(
             `UPDATE products 
@@ -156,9 +156,10 @@ app.put('/api/products/:id', async (req, res) => {
                  description = COALESCE($2, description), 
                  base_price_inr = COALESCE($3, base_price_inr), 
                  manufacturer = COALESCE($4, manufacturer), 
-                 is_active = COALESCE($5, is_active)
-             WHERE id = $6 RETURNING *`,
-            [name, description, base_price_inr, manufacturer, is_active, id]
+                 is_active = COALESCE($5, is_active),
+                 schedule_flag = COALESCE($6, schedule_flag)
+             WHERE id = $7 RETURNING *`,
+            [name, description, base_price_inr, manufacturer, is_active, schedule_flag, id]
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Product not found' });
         res.json(result.rows[0]);
@@ -372,47 +373,71 @@ app.get('/api/invoices/:id', async (req, res) => {
 });
 
 app.post('/api/invoices', async (req, res) => {
-    const { customer_name, items, payment_method } = req.body; // items: [{ medicine_id, quantity }]
+    const { customer_name, items, payment_method, doctor_name, rx_number } = req.body;
     const client = await pool.connect();
 
     try {
         await client.query('BEGIN');
 
-        // Calculate total
         let total = 0;
         const invoiceItems = [];
+        let hasScheduledProduct = false;
 
         for (const item of items) {
-            const medRes = await client.query('SELECT price_inr, stock_quantity, discount_percentage FROM medicines WHERE id = $1', [item.medicine_id]);
+            const medRes = await client.query(
+                'SELECT m.price_inr, m.stock_quantity, m.discount_percentage, m.product_id, m.name, m.batch_number FROM medicines m WHERE m.id = $1',
+                [item.medicine_id]
+            );
             if (medRes.rows.length === 0) throw new Error(`Medicine ${item.medicine_id} not found`);
             const med = medRes.rows[0];
 
             if (med.stock_quantity < item.quantity) throw new Error(`Insufficient stock for medicine ${item.medicine_id}`);
+
+            // Check if product is scheduled (H or H1)
+            if (med.product_id) {
+                const prodRes = await client.query('SELECT schedule_flag FROM products WHERE id = $1', [med.product_id]);
+                if (prodRes.rows.length > 0 && ['H', 'H1'].includes(prodRes.rows[0].schedule_flag)) {
+                    hasScheduledProduct = true;
+                }
+            }
 
             const basePrice = parseFloat(med.price_inr);
             const discount = parseFloat(med.discount_percentage || 0);
             const discountedPrice = basePrice - (basePrice * (discount / 100));
 
             total += discountedPrice * item.quantity;
-            invoiceItems.push({ ...item, price: discountedPrice, discount });
+            invoiceItems.push({ ...item, price: discountedPrice, discount, medicine_name: med.name, batch_no: med.batch_number, product_id: med.product_id });
 
-            // Deduct stock
             await client.query('UPDATE medicines SET stock_quantity = stock_quantity - $1 WHERE id = $2', [item.quantity, item.medicine_id]);
         }
 
-        // Create Invoice
+        if (hasScheduledProduct && (!doctor_name || !rx_number)) {
+            throw new Error('Doctor name and Rx number are required for scheduled (H/H1) products');
+        }
+
         const invRes = await client.query(
             'INSERT INTO invoices (customer_name, total_amount_inr, payment_method) VALUES ($1, $2, $3) RETURNING id',
             [customer_name, total, payment_method || 'Cash']
         );
         const invoiceId = invRes.rows[0].id;
 
-        // Create Invoice Items
         for (const item of invoiceItems) {
             await client.query(
                 'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage) VALUES ($1, $2, $3, $4, $5)',
                 [invoiceId, item.medicine_id, item.quantity, item.price, item.discount]
             );
+
+            // Add to h1_register for scheduled products
+            if (item.product_id) {
+                const prodRes = await client.query('SELECT schedule_flag FROM products WHERE id = $1', [item.product_id]);
+                if (prodRes.rows.length > 0 && ['H', 'H1'].includes(prodRes.rows[0].schedule_flag)) {
+                    await client.query(
+                        `INSERT INTO h1_register (invoice_id, product_id, batch_no, patient_name, doctor_name, rx_number, quantity)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                        [invoiceId, item.product_id, item.batch_no, customer_name, doctor_name, rx_number, item.quantity]
+                    );
+                }
+            }
         }
 
         await client.query('COMMIT');
@@ -623,6 +648,87 @@ app.get('/api/purchase-orders/:id/receipt', async (req, res) => {
     }
 });
 
+
+// H1 Register
+app.get('/api/h1-register', async (req, res) => {
+    try {
+        const { page = 1, limit = 10, startDate, endDate } = req.query;
+        const offset = (page - 1) * limit;
+        let query = `
+            SELECT hr.*, p.name as product_name
+            FROM h1_register hr
+            LEFT JOIN products p ON hr.product_id = p.id
+        `;
+        let countQuery = 'SELECT COUNT(*) FROM h1_register';
+        const params = [];
+        const conditions = [];
+
+        if (startDate) {
+            conditions.push(`hr.dispensed_date >= $${params.length + 1}`);
+            params.push(startDate);
+        }
+        if (endDate) {
+            conditions.push(`hr.dispensed_date <= $${params.length + 1}`);
+            params.push(endDate + ' 23:59:59');
+        }
+
+        if (conditions.length > 0) {
+            const where = ' WHERE ' + conditions.join(' AND ');
+            query += where;
+            countQuery += where;
+        }
+
+        query += ' ORDER BY hr.dispensed_date DESC LIMIT $' + (params.length + 1) + ' OFFSET $' + (params.length + 2);
+
+        const [result, countResult] = await Promise.all([
+            pool.query(query, [...params, limit, offset]),
+            pool.query(countQuery, params)
+        ]);
+
+        res.json({
+            entries: result.rows,
+            pagination: {
+                total: parseInt(countResult.rows[0].count),
+                page: parseInt(page),
+                totalPages: Math.ceil(parseInt(countResult.rows[0].count) / limit)
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Upload prescription image for an h1_register entry
+app.post('/api/h1-register/:id/prescription', upload.single('prescription'), async (req, res) => {
+    const { id } = req.params;
+    try {
+        if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+
+        const result = await pool.query(
+            'UPDATE h1_register SET prescription_image = $1 WHERE id = $2 RETURNING id',
+            [req.file.buffer, id]
+        );
+        if (result.rows.length === 0) return res.status(404).json({ error: 'Register entry not found' });
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Get prescription image for an h1_register entry
+app.get('/api/h1-register/:id/prescription', async (req, res) => {
+    const { id } = req.params;
+    try {
+        const result = await pool.query('SELECT prescription_image FROM h1_register WHERE id = $1', [id]);
+        if (result.rows.length === 0 || !result.rows[0].prescription_image) {
+            return res.status(404).json({ error: 'No prescription image found' });
+        }
+        res.setHeader('Content-Type', 'image/png');
+        res.send(result.rows[0].prescription_image);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
 
 // Dashboard
 app.get('/api/dashboard/stats', async (req, res) => {

@@ -101,6 +101,10 @@ export default function Billing() {
     };
 
     const [paymentMethod, setPaymentMethod] = useState('Cash');
+    const [doctorName, setDoctorName] = useState('');
+    const [rxNumber, setRxNumber] = useState('');
+
+    const hasScheduledProduct = cart.some(item => item.schedule_flag === 'H' || item.schedule_flag === 'H1');
 
     const handleCheckout = async () => {
         if (!customerName || cart.length === 0) {
@@ -108,12 +112,19 @@ export default function Billing() {
             return;
         }
 
-        setLoading(true); // Opens Modal
+        if (hasScheduledProduct && (!doctorName || !rxNumber)) {
+            alert('Doctor name and Rx number are required for scheduled (H/H1) products');
+            return;
+        }
+
+        setLoading(true);
         try {
             const payload = {
                 customer_name: customerName,
                 items: cart.map(item => ({ medicine_id: item.id, quantity: item.quantity })),
-                payment_method: paymentMethod
+                payment_method: paymentMethod,
+                doctor_name: hasScheduledProduct ? doctorName : undefined,
+                rx_number: hasScheduledProduct ? rxNumber : undefined
             };
 
             const res = await fetch('/api/invoices', {
@@ -130,6 +141,8 @@ export default function Billing() {
                     setCart([]);
                     setCustomerName('');
                     setPaymentMethod('Cash');
+                    setDoctorName('');
+                    setRxNumber('');
                     fetchMedicines(page, searchTerm);
                     // Note: We do NOT set loading(false) here. 
                     // It stays true so the modal waits for user to click Close.
@@ -172,6 +185,13 @@ export default function Billing() {
                                         {med.discount_percentage}% OFF
                                     </div>
                                 )}
+                                {(med.schedule_flag === 'H' || med.schedule_flag === 'H1') && (
+                                    <div className={`absolute top-2 left-2 text-xs px-2 py-0.5 rounded-full font-bold shadow-sm ${
+                                        med.schedule_flag === 'H1' ? 'bg-red-100 text-red-800 border border-red-200' : 'bg-yellow-100 text-yellow-800 border border-yellow-200'
+                                    }`}>
+                                        {med.schedule_flag}
+                                    </div>
+                                )}
                                 <h4 className="font-bold text-gray-800 pr-16">{med.name}</h4>
                                 <div className="flex justify-between text-sm mt-2">
                                     <span className={med.stock_quantity < 10 ? 'text-red-500 font-bold' : 'text-gray-500'}>Stock: {med.stock_quantity}</span>
@@ -212,6 +232,24 @@ export default function Billing() {
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                     />
+                    {hasScheduledProduct && (
+                        <div className="mt-3 space-y-2 border-t pt-3">
+                            <input
+                                type="text"
+                                placeholder="Doctor Name *"
+                                className="w-full px-3 py-2 border rounded focus:outline-none focus:ring-1 focus:ring-red-500 text-sm"
+                                value={doctorName}
+                                onChange={(e) => setDoctorName(e.target.value)}
+                            />
+                            <input
+                                type="text"
+                                placeholder="Rx Number *"
+                                className="w-full px-3 py-2 border rounded focus:outline-none focus:ring-1 focus:ring-red-500 text-sm"
+                                value={rxNumber}
+                                onChange={(e) => setRxNumber(e.target.value)}
+                            />
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex-1 overflow-auto p-4 space-y-3">
@@ -221,8 +259,18 @@ export default function Billing() {
                         return (
                             <div key={item.id} className="flex justify-between items-center bg-gray-50 p-2 rounded relative overflow-hidden">
                                 {discount > 0 && <div className="absolute left-0 top-0 bottom-0 w-1 bg-green-500"></div>}
+                                {(item.schedule_flag === 'H' || item.schedule_flag === 'H1') && (
+                                    <div className={`absolute left-0 top-0 bottom-0 w-1 ${item.schedule_flag === 'H1' ? 'bg-red-500' : 'bg-yellow-500'}`}></div>
+                                )}
                                 <div className="flex-1 pl-2">
-                                    <div className="font-medium">{item.name}</div>
+                                    <div className="font-medium flex items-center space-x-2">
+                                        <span>{item.name}</span>
+                                        {(item.schedule_flag === 'H' || item.schedule_flag === 'H1') && (
+                                            <span className={`text-xs px-1.5 py-0.5 rounded font-bold ${
+                                                item.schedule_flag === 'H1' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
+                                            }`}>{item.schedule_flag}</span>
+                                        )}
+                                    </div>
                                     <div className="text-xs text-gray-500">
                                         {discount > 0 ? (
                                             <>
