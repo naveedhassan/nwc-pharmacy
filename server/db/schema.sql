@@ -13,13 +13,17 @@ CREATE TABLE IF NOT EXISTS medicines (
     price_inr DECIMAL(10, 2) NOT NULL,
     expiry_date DATE,
     discount_percentage DECIMAL(5, 2) DEFAULT 0,
-    location VARCHAR(100)
+    location VARCHAR(100),
+    hsn_code VARCHAR(8),
+    gst_rate INT DEFAULT 0 CHECK (gst_rate IN (0, 5, 12, 18))
 );
 
 CREATE TABLE IF NOT EXISTS invoices (
     id SERIAL PRIMARY KEY,
     customer_name VARCHAR(100),
     total_amount_inr DECIMAL(10, 2) NOT NULL,
+    cgst_amount DECIMAL(10, 2) DEFAULT 0,
+    sgst_amount DECIMAL(10, 2) DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
