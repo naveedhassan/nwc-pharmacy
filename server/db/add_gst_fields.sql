@@ -12,4 +12,4 @@ CREATE TABLE IF NOT EXISTS pharmacy_settings (
 );
 
 INSERT INTO pharmacy_settings (gstin, drug_licence_number) VALUES ('', '')
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;

@@ -64,4 +64,4 @@ ON CONFLICT (username) DO NOTHING;
 
 -- Insert default pharmacy settings
 INSERT INTO pharmacy_settings (gstin, drug_licence_number) VALUES ('', '')
-ON CONFLICT DO NOTHING;
+ON CONFLICT (id) DO NOTHING;

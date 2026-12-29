@@ -680,6 +680,12 @@ app.get('/api/pharmacy-settings', async (req, res) => {
 
 app.put('/api/pharmacy-settings', async (req, res) => {
     const { gstin, drug_licence_number } = req.body;
+    if (gstin) {
+        const gstinRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+        if (!gstinRegex.test(gstin.toUpperCase())) {
+            return res.status(400).json({ error: 'Invalid GSTIN format' });
+        }
+    }
     try {
         let result = await pool.query(
             'UPDATE pharmacy_settings SET gstin = $1, drug_licence_number = $2, updated_at = CURRENT_TIMESTAMP WHERE id = 1 RETURNING id, gstin, drug_licence_number, updated_at',

@@ -119,7 +119,7 @@ export default function Products() {
                 <button
                     onClick={() => {
                         setEditingId(null);
-                        setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '' });
+                        setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '', hsn_code: '', gst_rate: 0 });
                         setShowModal(true);
                     }}
                     className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
