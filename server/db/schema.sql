@@ -39,6 +39,40 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS suppliers (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    contact_info TEXT
+);
+
+CREATE TABLE IF NOT EXISTS products (
+    id SERIAL PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    description TEXT,
+    base_price_inr DECIMAL(10, 2),
+    manufacturer TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    reorder_level INTEGER DEFAULT 10,
+    supplier_id INTEGER REFERENCES suppliers(id)
+);
+
+CREATE TABLE IF NOT EXISTS purchase_order_items (
+    id SERIAL PRIMARY KEY,
+    purchase_order_id INTEGER REFERENCES purchase_orders(id) ON DELETE CASCADE,
+    product_id INTEGER REFERENCES products(id),
+    quantity INTEGER NOT NULL,
+    status TEXT DEFAULT 'pending'
+);
+
+CREATE TABLE IF NOT EXISTS po_receipts (
+    id SERIAL PRIMARY KEY,
+    purchase_order_id INTEGER REFERENCES purchase_orders(id) ON DELETE CASCADE,
+    file_name TEXT,
+    mime_type TEXT,
+    file_data BYTEA,
+    uploaded_at TIMESTAMP DEFAULT NOW()
+);
+
 -- Insert default user (admin/admin123)
 INSERT INTO users (username, password_hash, role) 
 VALUES ('admin', 'admin123', 'admin') 
