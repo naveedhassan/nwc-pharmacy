@@ -5,6 +5,22 @@ CREATE TABLE IF NOT EXISTS users (
     role VARCHAR(20) DEFAULT 'staff'
 );
 
+CREATE TABLE IF NOT EXISTS products (
+    id SERIAL PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    description TEXT,
+    base_price_inr DECIMAL(10, 2),
+    hsn_code VARCHAR(8),
+    gst_rate INT DEFAULT 0 CHECK (gst_rate IN (0, 5, 12, 18))
+);
+
+CREATE TABLE IF NOT EXISTS pharmacy_settings (
+    id SERIAL PRIMARY KEY,
+    gstin VARCHAR(15) NOT NULL,
+    drug_licence_number VARCHAR(50) NOT NULL,
+    pharmacy_name VARCHAR(200) NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS medicines (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
