@@ -34,7 +34,9 @@ export default function Inventory() {
         cost_price: '',
         expiry_date: '',
         discount_percentage: '',
-        location: ''
+        location: '',
+        hsn_code: '',
+        gst_rate: ''
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -118,7 +120,9 @@ export default function Inventory() {
             cost_price: med.cost_price || '',
             expiry_date: med.expiry_date ? new Date(med.expiry_date).toISOString().split('T')[0] : '',
             discount_percentage: med.discount_percentage || '',
-            location: med.location || ''
+            location: med.location || '',
+            hsn_code: med.hsn_code || '',
+            gst_rate: med.gst_rate || ''
         });
         setShowModal(true);
     };
@@ -127,7 +131,7 @@ export default function Inventory() {
         setEditingId(null);
         setProductFilter('');
         setProductFilter('');
-        setFormData({ product_id: '', name: '', batch_number: '', stock_quantity: '', price_inr: '', cost_price: '', expiry_date: '', discount_percentage: '', location: '' });
+        setFormData({ product_id: '', name: '', batch_number: '', stock_quantity: '', price_inr: '', cost_price: '', expiry_date: '', discount_percentage: '', location: '', hsn_code: '', gst_rate: '' });
         setShowModal(false);
     };
 
@@ -270,6 +274,8 @@ export default function Inventory() {
                         <thead className="bg-gray-50 sticky top-0">
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">HSN</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">GST%</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Batch No</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price (INR)</th>
@@ -281,13 +287,15 @@ export default function Inventory() {
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {loading ? (
-                                <tr><td colSpan="8" className="px-6 py-10 text-center text-gray-500">Loading inventory...</td></tr>
+                                <tr><td colSpan="10" className="px-6 py-10 text-center text-gray-500">Loading inventory...</td></tr>
                             ) : medicines.length === 0 ? (
-                                <tr><td colSpan="8" className="px-6 py-10 text-center text-gray-500">No medicines found</td></tr>
+                                <tr><td colSpan="10" className="px-6 py-10 text-center text-gray-500">No medicines found</td></tr>
                             ) : (
                                 medicines.map((med) => (
                                     <tr key={med.id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{med.name}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{med.hsn_code || '-'}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{med.gst_rate ? `${med.gst_rate}%` : '-'}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{med.batch_number}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${med.stock_quantity < 10 ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
@@ -381,6 +389,16 @@ export default function Inventory() {
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700">Discount (%)</label>
                                     <input type="number" name="discount_percentage" step="0.01" min="0" max="100" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.discount_percentage} onChange={handleInputChange} placeholder="0" />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">HSN Code</label>
+                                    <input type="text" name="hsn_code" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.hsn_code} onChange={handleInputChange} placeholder="e.g., 300490" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">GST Rate (%)</label>
+                                    <input type="number" name="gst_rate" step="0.01" min="0" max="100" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.gst_rate} onChange={handleInputChange} placeholder="e.g., 18" />
                                 </div>
                             </div>
                             <div>

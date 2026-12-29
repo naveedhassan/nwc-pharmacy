@@ -10,6 +10,7 @@ export default function Invoices() {
     const [total, setTotal] = useState(0);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
     const [invoiceItems, setInvoiceItems] = useState([]);
+    const [pharmacySettings, setPharmacySettings] = useState(null);
 
     useEffect(() => {
         fetchInvoices();
@@ -36,16 +37,21 @@ export default function Invoices() {
 
     const handleDateChange = (e) => {
         setFilterDate(e.target.value);
-        setPage(1); // Reset to first page on filter
+        setPage(1);
     };
 
     const handleViewInvoice = async (id) => {
         try {
-            const res = await fetch(`/api/invoices/${id}`);
-            if (!res.ok) throw new Error('Failed to fetch');
-            const data = await res.json();
+            const [invoiceRes, settingsRes] = await Promise.all([
+                fetch(`/api/invoices/${id}`),
+                fetch('/api/pharmacy-settings')
+            ]);
+            if (!invoiceRes.ok) throw new Error('Failed to fetch');
+            const data = await invoiceRes.json();
+            const settings = await settingsRes.json();
             setSelectedInvoice(data.invoice);
             setInvoiceItems(data.items);
+            setPharmacySettings(settings);
         } catch (error) {
             console.error('Error fetching invoice details:', error);
             alert('Failed to load invoice details');
@@ -55,7 +61,47 @@ export default function Invoices() {
     const closeDetails = () => {
         setSelectedInvoice(null);
         setInvoiceItems([]);
+        setPharmacySettings(null);
     };
+
+    const handlePrint = () => {
+        window.print();
+    };
+
+    const calcItemTotal = (item) => {
+        const price = parseFloat(item.price_at_sale);
+        return (item.quantity * price).toFixed(2);
+    };
+
+    const calcTaxable = (item) => {
+        if (item.taxable_amount) return parseFloat(item.taxable_amount).toFixed(2);
+        const gstRate = parseFloat(item.gst_rate || 0);
+        const lineTotal = parseFloat(item.price_at_sale) * item.quantity;
+        if (gstRate > 0) {
+            return (lineTotal / (1 + gstRate / 100)).toFixed(2);
+        }
+        return lineTotal.toFixed(2);
+    };
+
+    const calcCGST = (item) => {
+        if (item.cgst) return parseFloat(item.cgst).toFixed(2);
+        const gstRate = parseFloat(item.gst_rate || 0);
+        if (gstRate <= 0) return '0.00';
+        const taxable = parseFloat(calcTaxable(item));
+        return (taxable * (gstRate / 2) / 100).toFixed(2);
+    };
+
+    const calcSGST = (item) => {
+        if (item.sgst) return parseFloat(item.sgst).toFixed(2);
+        const gstRate = parseFloat(item.gst_rate || 0);
+        if (gstRate <= 0) return '0.00';
+        const taxable = parseFloat(calcTaxable(item));
+        return (taxable * (gstRate / 2) / 100).toFixed(2);
+    };
+
+    const totalCGST = () => invoiceItems.reduce((acc, item) => acc + parseFloat(calcCGST(item) || 0), 0).toFixed(2);
+    const totalSGST = () => invoiceItems.reduce((acc, item) => acc + parseFloat(calcSGST(item) || 0), 0).toFixed(2);
+    const totalTaxable = () => invoiceItems.reduce((acc, item) => acc + parseFloat(calcTaxable(item) || 0), 0).toFixed(2);
 
     return (
         <div className="flex h-full flex-col gap-6">
@@ -90,9 +136,9 @@ export default function Invoices() {
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {loading ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">Loading invoices...</td></tr>
+                                <tr><td colSpan="6" className="px-6 py-10 text-center text-gray-500">Loading invoices...</td></tr>
                             ) : invoices.length === 0 ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">No invoices found</td></tr>
+                                <tr><td colSpan="6" className="px-6 py-10 text-center text-gray-500">No invoices found</td></tr>
                             ) : (
                                 invoices.map((invoice, index) => (
                                     <tr
@@ -129,7 +175,6 @@ export default function Invoices() {
                     </table>
                 </div>
 
-                {/* Pagination */}
                 <div className="p-4 border-t bg-gray-50 flex items-center justify-between">
                     <div className="text-sm text-gray-500">
                         Showing <span className="font-medium">{invoices.length}</span> of <span className="font-medium">{total}</span> results
@@ -156,7 +201,7 @@ export default function Invoices() {
                 </div>
             </div>
 
-            <style jsx>{`
+            <style>{`
                 @keyframes fadeInUp {
                     from { opacity: 0; transform: translateY(10px); }
                     to { opacity: 1; transform: translateY(0); }
@@ -164,30 +209,38 @@ export default function Invoices() {
                 .animate-fade-in-up {
                     animation: fadeInUp 0.3s ease-out forwards;
                 }
+                .animate-fade-in {
+                    animation: fadeIn 0.2s ease-out forwards;
+                }
+                @keyframes fadeIn {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+
                 @media print {
                     body * {
                         visibility: hidden;
                     }
-                    #invoice-modal-content, #invoice-modal-content * {
+                    #receipt-content, #receipt-content * {
                         visibility: visible;
                     }
-                    #invoice-modal-content {
+                    #receipt-content {
                         position: absolute;
                         left: 0;
                         top: 0;
-                        width: 100%;
+                        width: 80mm;
                         margin: 0;
                         padding: 0;
                         box-shadow: none;
-                        max-height: none;
                         overflow: visible;
+                        background: white;
                     }
                     .no-print {
                         display: none !important;
                     }
-                    /* Ensure table fits */
-                    table {
-                        width: 100% !important;
+                    @page {
+                        margin: 0;
+                        size: 80mm auto;
                     }
                 }
             `}</style>
@@ -195,7 +248,7 @@ export default function Invoices() {
             {/* Invoice Details Modal */}
             {selectedInvoice && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 animate-fade-in">
-                    <div id="invoice-modal-content" className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] no-print">
                         <div className="p-6 border-b flex justify-between items-center bg-gray-50">
                             <div>
                                 <h2 className="text-xl font-bold text-gray-800">Invoice #{selectedInvoice.id}</h2>
@@ -208,7 +261,22 @@ export default function Invoices() {
                         </div>
 
                         <div className="p-6 overflow-y-auto flex-1">
-                            <div className="mb-6 bg-blue-50 p-4 rounded-lg flex justify-between items-center print:bg-transparent print:border print:border-gray-200">
+                            {/* Pharmacy Header */}
+                            {pharmacySettings && (
+                                <div className="mb-6 text-center border-b pb-4">
+                                    <h2 className="text-xl font-bold text-gray-800">{pharmacySettings.pharmacy_name}</h2>
+                                    {pharmacySettings.address && <p className="text-sm text-gray-500">{pharmacySettings.address}</p>}
+                                    {pharmacySettings.phone && <p className="text-sm text-gray-500">Phone: {pharmacySettings.phone}</p>}
+                                    {pharmacySettings.email && <p className="text-sm text-gray-500">Email: {pharmacySettings.email}</p>}
+                                    <div className="flex justify-center gap-6 mt-2 text-xs text-gray-600 font-medium">
+                                        {pharmacySettings.gstin && <span>GSTIN: {pharmacySettings.gstin}</span>}
+                                        {pharmacySettings.drug_licence_no && <span>Licence: {pharmacySettings.drug_licence_no}</span>}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Customer Info */}
+                            <div className="mb-6 bg-blue-50 p-4 rounded-lg flex justify-between items-center">
                                 <div>
                                     <span className="text-sm text-blue-600 font-medium uppercase tracking-wide">Customer</span>
                                     <div className="text-lg font-bold text-blue-900">{selectedInvoice.customer_name}</div>
@@ -232,53 +300,164 @@ export default function Invoices() {
                             </div>
 
                             <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3">Items</h3>
-                            <table className="min-w-full divide-y divide-gray-200 border rounded-lg overflow-hidden print:border-gray-300">
-                                <thead className="bg-gray-50 print:bg-gray-100">
-                                    <tr>
-                                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Item</th>
-                                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Qty</th>
-                                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Price</th>
-                                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Discount</th>
-                                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="bg-white divide-y divide-gray-200">
-                                    {invoiceItems.map((item, idx) => {
-                                        const discount = parseFloat(item.discount_percentage || 0);
-                                        const finalPrice = parseFloat(item.price_at_sale);
-                                        const originalPrice = discount > 0 ? (finalPrice / (1 - discount / 100)) : finalPrice;
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full divide-y divide-gray-200 border rounded-lg overflow-hidden">
+                                    <thead className="bg-gray-50">
+                                        <tr>
+                                            <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">#</th>
+                                            <th className="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Item</th>
+                                            <th className="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase">HSN</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">Qty</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">Rate</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">Disc%</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">Taxable</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">GST%</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">CGST</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">SGST</th>
+                                            <th className="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="bg-white divide-y divide-gray-200">
+                                        {invoiceItems.map((item, idx) => {
+                                            const discount = parseFloat(item.discount_percentage || 0);
+                                            const finalPrice = parseFloat(item.price_at_sale);
+                                            const originalPrice = discount > 0 ? (finalPrice / (1 - discount / 100)) : finalPrice;
 
-                                        return (
-                                            <tr key={idx}>
-                                                <td className="px-4 py-3 text-sm font-medium text-gray-900">{item.medicine_name}</td>
-                                                <td className="px-4 py-3 text-sm text-gray-500 text-right">{item.quantity}</td>
-                                                <td className="px-4 py-3 text-sm text-gray-500 text-right">
-                                                    {discount > 0 ? (
-                                                        <div className="flex flex-col items-end">
-                                                            <span className="line-through text-xs text-red-400">₹{originalPrice.toFixed(2)}</span>
-                                                            <span className="text-green-600 font-bold">₹{finalPrice.toFixed(2)}</span>
-                                                        </div>
-                                                    ) : (
-                                                        <span>₹{finalPrice.toFixed(2)}</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3 text-sm text-center text-gray-500 text-right">
-                                                    {discount > 0 ? <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded-full font-bold print:border print:border-gray-300">{discount}%</span> : '-'}
-                                                </td>
-                                                <td className="px-4 py-3 text-sm font-bold text-gray-800 text-right">
-                                                    ₹{(item.quantity * finalPrice).toFixed(2)}
-                                                </td>
+                                            return (
+                                                <tr key={idx}>
+                                                    <td className="px-3 py-3 text-sm text-gray-500">{idx + 1}</td>
+                                                    <td className="px-3 py-3 text-sm font-medium text-gray-900">{item.medicine_name}</td>
+                                                    <td className="px-3 py-3 text-sm text-gray-500 text-center">{item.hsn_code || '-'}</td>
+                                                    <td className="px-3 py-3 text-sm text-gray-500 text-right">{item.quantity}</td>
+                                                    <td className="px-3 py-3 text-sm text-gray-500 text-right">
+                                                        {discount > 0 ? (
+                                                            <div className="flex flex-col items-end">
+                                                                <span className="line-through text-xs text-red-400">₹{originalPrice.toFixed(2)}</span>
+                                                                <span className="text-green-600 font-bold">₹{finalPrice.toFixed(2)}</span>
+                                                            </div>
+                                                        ) : (
+                                                            <span>₹{finalPrice.toFixed(2)}</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-3 py-3 text-sm text-center">
+                                                        {discount > 0 ? <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded-full font-bold">{discount}%</span> : '-'}
+                                                    </td>
+                                                    <td className="px-3 py-3 text-sm text-gray-700 text-right font-medium">₹{calcTaxable(item)}</td>
+                                                    <td className="px-3 py-3 text-sm text-gray-500 text-right">{parseFloat(item.gst_rate || 0) > 0 ? `${item.gst_rate}%` : '-'}</td>
+                                                    <td className="px-3 py-3 text-sm text-gray-700 text-right">₹{calcCGST(item)}</td>
+                                                    <td className="px-3 py-3 text-sm text-gray-700 text-right">₹{calcSGST(item)}</td>
+                                                    <td className="px-3 py-3 text-sm font-bold text-gray-800 text-right">₹{calcItemTotal(item)}</td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {/* GST Summary */}
+                            {invoiceItems.some(item => parseFloat(item.gst_rate || 0) > 0) && (
+                                <div className="mt-4 border-t pt-4">
+                                    <div className="flex justify-end">
+                                        <div className="w-64 space-y-1 text-sm">
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-500">Total Taxable Amount:</span>
+                                                <span className="font-medium">₹{totalTaxable()}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-500">Total CGST (9%):</span>
+                                                <span className="font-medium">₹{totalCGST()}</span>
+                                            </div>
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-500">Total SGST (9%):</span>
+                                                <span className="font-medium">₹{totalSGST()}</span>
+                                            </div>
+                                            <div className="flex justify-between text-base font-bold border-t pt-1">
+                                                <span>Grand Total:</span>
+                                                <span>₹{parseFloat(selectedInvoice.total_amount_inr).toFixed(2)}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Receipt Print Content */}
+                            <div id="receipt-content" className="hidden">
+                                <div style={{ fontFamily: 'monospace', width: '80mm', padding: '10px 5mm', fontSize: '10px', lineHeight: '1.4', color: '#000' }}>
+                                    <div style={{ textAlign: 'center', marginBottom: '8px' }}>
+                                        <h2 style={{ fontSize: '14px', fontWeight: 'bold', margin: '0 0 4px 0' }}>{pharmacySettings?.pharmacy_name || 'Pharmacy'}</h2>
+                                        {pharmacySettings?.address && <div style={{ fontSize: '9px' }}>{pharmacySettings.address}</div>}
+                                        {pharmacySettings?.phone && <div style={{ fontSize: '9px' }}>Ph: {pharmacySettings.phone}</div>}
+                                        {pharmacySettings?.gstin && <div style={{ fontSize: '9px' }}>GSTIN: {pharmacySettings.gstin}</div>}
+                                        {pharmacySettings?.drug_licence_no && <div style={{ fontSize: '9px' }}>Licence: {pharmacySettings.drug_licence_no}</div>}
+                                    </div>
+                                    <div style={{ borderTop: '1px dashed #000', borderBottom: '1px dashed #000', padding: '4px 0', marginBottom: '6px', textAlign: 'center', fontSize: '9px' }}>
+                                        Invoice #{selectedInvoice.id} | {new Date(selectedInvoice.created_at).toLocaleDateString()} {new Date(selectedInvoice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </div>
+                                    <div style={{ marginBottom: '6px', fontSize: '9px' }}>
+                                        Customer: <strong>{selectedInvoice.customer_name}</strong>
+                                        <span style={{ float: 'right' }}>Payment: {selectedInvoice.payment_method || 'Cash'}</span>
+                                    </div>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '9px' }}>
+                                        <thead>
+                                            <tr style={{ borderBottom: '1px solid #000' }}>
+                                                <th style={{ textAlign: 'left', padding: '2px 2px' }}>#</th>
+                                                <th style={{ textAlign: 'left', padding: '2px 2px' }}>Item</th>
+                                                <th style={{ textAlign: 'center', padding: '2px 2px' }}>HSN</th>
+                                                <th style={{ textAlign: 'right', padding: '2px 2px' }}>Qty</th>
+                                                <th style={{ textAlign: 'right', padding: '2px 2px' }}>Rate</th>
+                                                <th style={{ textAlign: 'right', padding: '2px 2px' }}>Taxable</th>
+                                                <th style={{ textAlign: 'right', padding: '2px 2px' }}>CGST</th>
+                                                <th style={{ textAlign: 'right', padding: '2px 2px' }}>SGST</th>
+                                                <th style={{ textAlign: 'right', padding: '2px 2px' }}>Total</th>
                                             </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
+                                        </thead>
+                                        <tbody>
+                                            {invoiceItems.map((item, idx) => (
+                                                <tr key={idx}>
+                                                    <td style={{ textAlign: 'left', padding: '1px 2px' }}>{idx + 1}</td>
+                                                    <td style={{ textAlign: 'left', padding: '1px 2px' }}>{item.medicine_name}</td>
+                                                    <td style={{ textAlign: 'center', padding: '1px 2px' }}>{item.hsn_code || '-'}</td>
+                                                    <td style={{ textAlign: 'right', padding: '1px 2px' }}>{item.quantity}</td>
+                                                    <td style={{ textAlign: 'right', padding: '1px 2px' }}>{parseFloat(item.price_at_sale).toFixed(2)}</td>
+                                                    <td style={{ textAlign: 'right', padding: '1px 2px' }}>{calcTaxable(item)}</td>
+                                                    <td style={{ textAlign: 'right', padding: '1px 2px' }}>{calcCGST(item)}</td>
+                                                    <td style={{ textAlign: 'right', padding: '1px 2px' }}>{calcSGST(item)}</td>
+                                                    <td style={{ textAlign: 'right', padding: '1px 2px' }}>{calcItemTotal(item)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                    <div style={{ borderTop: '1px dashed #000', marginTop: '6px', paddingTop: '4px' }}>
+                                        {invoiceItems.some(item => parseFloat(item.gst_rate || 0) > 0) && (
+                                            <>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px' }}>
+                                                    <span>Taxable Amount:</span><span>₹{totalTaxable()}</span>
+                                                </div>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px' }}>
+                                                    <span>Total CGST:</span><span>₹{totalCGST()}</span>
+                                                </div>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px' }}>
+                                                    <span>Total SGST:</span><span>₹{totalSGST()}</span>
+                                                </div>
+                                            </>
+                                        )}
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 'bold', borderTop: '1px solid #000', marginTop: '4px', paddingTop: '4px' }}>
+                                            <span>Grand Total:</span><span>₹{parseFloat(selectedInvoice.total_amount_inr).toFixed(2)}</span>
+                                        </div>
+                                    </div>
+                                    <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '9px', borderTop: '1px dashed #000', paddingTop: '6px' }}>
+                                        Thank you for your visit!<br />
+                                        Goods once sold will not be taken back.<br />
+                                        <span style={{ fontSize: '8px' }}>Subject to local jurisdiction</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div className="p-4 border-t bg-gray-50 flex justify-end space-x-3 no-print">
-                            <button onClick={() => window.print()} className="flex items-center space-x-2 px-4 py-2 border rounded-lg text-gray-600 hover:bg-white hover:border-gray-400 transition-colors">
+                            <button onClick={handlePrint} className="flex items-center space-x-2 px-4 py-2 border rounded-lg text-gray-600 hover:bg-white hover:border-gray-400 transition-colors">
                                 <Printer size={18} />
-                                <span>Print</span>
+                                <span>Print Invoice</span>
                             </button>
                             <button onClick={closeDetails} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
                                 Close

@@ -168,7 +168,7 @@ app.put('/api/products/:id', async (req, res) => {
 });
 
 app.post('/api/medicines', async (req, res) => {
-    const { name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage, location, product_id } = req.body;
+    const { name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage, location, product_id, hsn_code, gst_rate } = req.body;
     const client = await pool.connect();
 
     try {
@@ -182,8 +182,6 @@ app.post('/api/medicines', async (req, res) => {
             const pRes = await client.query('SELECT name FROM products WHERE id = $1', [prodId]);
             if (pRes.rows.length > 0) prodName = pRes.rows[0].name;
         } else {
-            // Fallback: Check by name (Required for legacy calls or quick add if allowed, but requirement is STRICT)
-            // User requested "Select Available Product". So we expect product to exist.
             const prodRes = await client.query('SELECT id FROM products WHERE name = $1', [name]);
             if (prodRes.rows.length > 0) {
                 prodId = prodRes.rows[0].id;
@@ -194,8 +192,8 @@ app.post('/api/medicines', async (req, res) => {
 
         // 2. Insert Inventory Batch
         const result = await client.query(
-            'INSERT INTO medicines (name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage, location, product_id, cost_price) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *',
-            [prodName, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage || 0, location, prodId, req.body.cost_price || null]
+            'INSERT INTO medicines (name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage, location, product_id, cost_price, hsn_code, gst_rate) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *',
+            [prodName, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage || 0, location, prodId, req.body.cost_price || null, hsn_code || '', gst_rate || 0]
         );
 
         await client.query('COMMIT');
@@ -210,11 +208,11 @@ app.post('/api/medicines', async (req, res) => {
 
 app.put('/api/medicines/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage, location } = req.body;
+    const { name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage, location, hsn_code, gst_rate } = req.body;
     try {
         const result = await pool.query(
-            'UPDATE medicines SET name=$1, batch_number=$2, stock_quantity=$3, price_inr=$4, expiry_date=$5, discount_percentage=$6, location=$7, cost_price=$8 WHERE id=$9 RETURNING *',
-            [name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage || 0, location, req.body.cost_price || null, id]
+            'UPDATE medicines SET name=$1, batch_number=$2, stock_quantity=$3, price_inr=$4, expiry_date=$5, discount_percentage=$6, location=$7, cost_price=$8, hsn_code=$9, gst_rate=$10 WHERE id=$11 RETURNING *',
+            [name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage || 0, location, req.body.cost_price || null, hsn_code || '', gst_rate || 0, id]
         );
         res.json(result.rows[0]);
     } catch (err) {
@@ -372,7 +370,7 @@ app.get('/api/invoices/:id', async (req, res) => {
 });
 
 app.post('/api/invoices', async (req, res) => {
-    const { customer_name, items, payment_method } = req.body; // items: [{ medicine_id, quantity }]
+    const { customer_name, items, payment_method } = req.body; // items: [{ medicine_id, quantity, gst_rate? }]
     const client = await pool.connect();
 
     try {
@@ -383,7 +381,7 @@ app.post('/api/invoices', async (req, res) => {
         const invoiceItems = [];
 
         for (const item of items) {
-            const medRes = await client.query('SELECT price_inr, stock_quantity, discount_percentage FROM medicines WHERE id = $1', [item.medicine_id]);
+            const medRes = await client.query('SELECT price_inr, stock_quantity, discount_percentage, hsn_code, gst_rate FROM medicines WHERE id = $1', [item.medicine_id]);
             if (medRes.rows.length === 0) throw new Error(`Medicine ${item.medicine_id} not found`);
             const med = medRes.rows[0];
 
@@ -392,9 +390,16 @@ app.post('/api/invoices', async (req, res) => {
             const basePrice = parseFloat(med.price_inr);
             const discount = parseFloat(med.discount_percentage || 0);
             const discountedPrice = basePrice - (basePrice * (discount / 100));
+            const lineTotal = discountedPrice * item.quantity;
 
-            total += discountedPrice * item.quantity;
-            invoiceItems.push({ ...item, price: discountedPrice, discount });
+            const gstRate = parseFloat(item.gst_rate || med.gst_rate || 0);
+            const taxableAmount = gstRate > 0 ? lineTotal / (1 + gstRate / 100) : lineTotal;
+            const gstAmount = lineTotal - taxableAmount;
+            const cgst = gstAmount / 2;
+            const sgst = gstAmount / 2;
+
+            total += lineTotal;
+            invoiceItems.push({ ...item, price: discountedPrice, discount, hsn_code: med.hsn_code, gst_rate: gstRate, taxable_amount: taxableAmount, cgst, sgst });
 
             // Deduct stock
             await client.query('UPDATE medicines SET stock_quantity = stock_quantity - $1 WHERE id = $2', [item.quantity, item.medicine_id]);
@@ -410,8 +415,9 @@ app.post('/api/invoices', async (req, res) => {
         // Create Invoice Items
         for (const item of invoiceItems) {
             await client.query(
-                'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage) VALUES ($1, $2, $3, $4, $5)',
-                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount]
+                `INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage, hsn_code, gst_rate, taxable_amount, cgst, sgst)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount, item.hsn_code || '', item.gst_rate, item.taxable_amount, item.cgst, item.sgst]
             );
         }
 
@@ -623,6 +629,48 @@ app.get('/api/purchase-orders/:id/receipt', async (req, res) => {
     }
 });
 
+
+// Pharmacy Settings
+app.get('/api/pharmacy-settings', async (req, res) => {
+    try {
+        const result = await pool.query('SELECT * FROM pharmacy_settings LIMIT 1');
+        if (result.rows.length === 0) {
+            return res.json({
+                pharmacy_name: 'My Pharmacy',
+                gstin: '',
+                drug_licence_no: '',
+                address: '',
+                phone: '',
+                email: ''
+            });
+        }
+        res.json(result.rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/pharmacy-settings', async (req, res) => {
+    const { pharmacy_name, gstin, drug_licence_no, address, phone, email } = req.body;
+    try {
+        const existing = await pool.query('SELECT id FROM pharmacy_settings LIMIT 1');
+        if (existing.rows.length > 0) {
+            await pool.query(
+                `UPDATE pharmacy_settings SET pharmacy_name=$1, gstin=$2, drug_licence_no=$3, address=$4, phone=$5, email=$6, updated_at=CURRENT_TIMESTAMP WHERE id=$7`,
+                [pharmacy_name, gstin, drug_licence_no, address, phone, email, existing.rows[0].id]
+            );
+        } else {
+            await pool.query(
+                `INSERT INTO pharmacy_settings (pharmacy_name, gstin, drug_licence_no, address, phone, email) VALUES ($1, $2, $3, $4, $5, $6)`,
+                [pharmacy_name, gstin, drug_licence_no, address, phone, email]
+            );
+        }
+        const result = await pool.query('SELECT * FROM pharmacy_settings LIMIT 1');
+        res.json(result.rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
 
 // Dashboard
 app.get('/api/dashboard/stats', async (req, res) => {
