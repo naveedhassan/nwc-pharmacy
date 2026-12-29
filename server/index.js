@@ -50,7 +50,7 @@ app.get('/api/medicines', async (req, res) => {
     try {
         const { page = 1, limit = 10, search = '' } = req.query;
         const offset = (page - 1) * limit;
-        let query = 'SELECT * FROM medicines';
+        let query = 'SELECT *, COALESCE(hsn_code, \'\') as hsn_code, COALESCE(gst_rate, 0) as gst_rate FROM medicines';
         let countQuery = 'SELECT COUNT(*) FROM medicines';
         const params = [];
 
@@ -355,7 +355,7 @@ app.get('/api/invoices/:id', async (req, res) => {
         }
 
         const itemsResult = await pool.query(
-            `SELECT ii.*, m.name as medicine_name 
+            `SELECT ii.*, m.name as medicine_name, COALESCE(m.hsn_code, '') as hsn_code 
              FROM invoice_items ii 
              JOIN medicines m ON ii.medicine_id = m.id 
              WHERE ii.invoice_id = $1`,
@@ -378,12 +378,14 @@ app.post('/api/invoices', async (req, res) => {
     try {
         await client.query('BEGIN');
 
-        // Calculate total
         let total = 0;
+        let totalCgst = 0;
+        let totalSgst = 0;
+        let totalTaxable = 0;
         const invoiceItems = [];
 
         for (const item of items) {
-            const medRes = await client.query('SELECT price_inr, stock_quantity, discount_percentage FROM medicines WHERE id = $1', [item.medicine_id]);
+            const medRes = await client.query('SELECT price_inr, stock_quantity, discount_percentage, COALESCE(gst_rate, 0) as gst_rate, COALESCE(hsn_code, \'\') as hsn_code FROM medicines WHERE id = $1', [item.medicine_id]);
             if (medRes.rows.length === 0) throw new Error(`Medicine ${item.medicine_id} not found`);
             const med = medRes.rows[0];
 
@@ -392,31 +394,44 @@ app.post('/api/invoices', async (req, res) => {
             const basePrice = parseFloat(med.price_inr);
             const discount = parseFloat(med.discount_percentage || 0);
             const discountedPrice = basePrice - (basePrice * (discount / 100));
+            const taxableAmount = discountedPrice * item.quantity;
+            const gstRate = parseFloat(med.gst_rate || 0);
+            const cgst = taxableAmount * (gstRate / 2) / 100;
+            const sgst = taxableAmount * (gstRate / 2) / 100;
 
-            total += discountedPrice * item.quantity;
-            invoiceItems.push({ ...item, price: discountedPrice, discount });
+            total += taxableAmount + cgst + sgst;
+            totalCgst += cgst;
+            totalSgst += sgst;
+            totalTaxable += taxableAmount;
+            invoiceItems.push({
+                ...item,
+                price: discountedPrice,
+                discount,
+                taxableAmount,
+                cgst,
+                sgst,
+                gstRate,
+                hsnCode: med.hsn_code
+            });
 
-            // Deduct stock
             await client.query('UPDATE medicines SET stock_quantity = stock_quantity - $1 WHERE id = $2', [item.quantity, item.medicine_id]);
         }
 
-        // Create Invoice
         const invRes = await client.query(
             'INSERT INTO invoices (customer_name, total_amount_inr, payment_method) VALUES ($1, $2, $3) RETURNING id',
             [customer_name, total, payment_method || 'Cash']
         );
         const invoiceId = invRes.rows[0].id;
 
-        // Create Invoice Items
         for (const item of invoiceItems) {
             await client.query(
-                'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage) VALUES ($1, $2, $3, $4, $5)',
-                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount]
+                'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage, taxable_amount, cgst_amount, sgst_amount, gst_rate, hsn_code) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount, item.taxableAmount, item.cgst, item.sgst, item.gstRate, item.hsnCode]
             );
         }
 
         await client.query('COMMIT');
-        res.json({ success: true, invoiceId, total: total.toFixed(2) });
+        res.json({ success: true, invoiceId, total: total.toFixed(2), taxable_total: totalTaxable.toFixed(2), cgst_total: totalCgst.toFixed(2), sgst_total: totalSgst.toFixed(2) });
     } catch (e) {
         await client.query('ROLLBACK');
         res.status(500).json({ error: e.message });

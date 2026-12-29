@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS medicines (
     price_inr DECIMAL(10, 2) NOT NULL,
     expiry_date DATE,
     discount_percentage DECIMAL(5, 2) DEFAULT 0,
-    location VARCHAR(100)
+    location VARCHAR(100),
+    hsn_code VARCHAR(20) DEFAULT '',
+    gst_rate DECIMAL(5, 2) DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS invoices (
@@ -28,7 +30,13 @@ CREATE TABLE IF NOT EXISTS invoice_items (
     invoice_id INT REFERENCES invoices(id),
     medicine_id INT REFERENCES medicines(id),
     quantity INT NOT NULL,
-    price_at_sale DECIMAL(10, 2) NOT NULL
+    price_at_sale DECIMAL(10, 2) NOT NULL,
+    discount_percentage DECIMAL(5, 2) DEFAULT 0,
+    taxable_amount DECIMAL(10, 2) DEFAULT 0,
+    cgst_amount DECIMAL(10, 2) DEFAULT 0,
+    sgst_amount DECIMAL(10, 2) DEFAULT 0,
+    gst_rate DECIMAL(5, 2) DEFAULT 0,
+    hsn_code VARCHAR(20) DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS purchase_orders (

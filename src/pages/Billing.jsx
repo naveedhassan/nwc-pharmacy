@@ -85,11 +85,35 @@ export default function Billing() {
         setCart(cart.filter(item => item.id !== id));
     };
 
-    const calculateTotal = () => {
-        return cart.reduce((total, item) => {
-            const price = item.price_inr * (1 - (item.discount_percentage || 0) / 100);
-            return total + (price * item.quantity);
-        }, 0).toFixed(2);
+    const calculateItemTaxable = (item) => {
+        const price = item.price_inr * (1 - (item.discount_percentage || 0) / 100);
+        return price * item.quantity;
+    };
+
+    const calculateItemCgst = (item) => {
+        const taxable = calculateItemTaxable(item);
+        const gstRate = parseFloat(item.gst_rate || 0);
+        return taxable * (gstRate / 2) / 100;
+    };
+
+    const calculateItemSgst = (item) => {
+        return calculateItemCgst(item);
+    };
+
+    const calculateSubtotal = () => {
+        return cart.reduce((total, item) => calculateItemTaxable(item), 0);
+    };
+
+    const calculateTotalCgst = () => {
+        return cart.reduce((total, item) => total + calculateItemCgst(item), 0);
+    };
+
+    const calculateTotalSgst = () => {
+        return cart.reduce((total, item) => total + calculateItemSgst(item), 0);
+    };
+
+    const calculateGrandTotal = () => {
+        return calculateSubtotal() + calculateTotalCgst() + calculateTotalSgst();
     };
 
     const calculateSavings = () => {
@@ -172,7 +196,13 @@ export default function Billing() {
                                         {med.discount_percentage}% OFF
                                     </div>
                                 )}
+                                {parseFloat(med.gst_rate || 0) > 0 && (
+                                    <div className="absolute top-2 left-2 bg-purple-100 text-purple-800 border border-purple-200 text-xs px-2 py-0.5 rounded-full font-bold shadow-sm">
+                                        GST {med.gst_rate}%
+                                    </div>
+                                )}
                                 <h4 className="font-bold text-gray-800 pr-16">{med.name}</h4>
+                                {med.hsn_code && <div className="text-xs text-gray-400 mt-1">HSN: {med.hsn_code}</div>}
                                 <div className="flex justify-between text-sm mt-2">
                                     <span className={med.stock_quantity < 10 ? 'text-red-500 font-bold' : 'text-gray-500'}>Stock: {med.stock_quantity}</span>
                                     <span className="font-bold text-blue-600">₹{med.price_inr}</span>
@@ -218,32 +248,46 @@ export default function Billing() {
                     {cart.map(item => {
                         const discount = item.discount_percentage || 0;
                         const discountedPrice = item.price_inr * (1 - discount / 100);
+                        const taxable = calculateItemTaxable(item);
+                        const cgst = calculateItemCgst(item);
+                        const sgst = calculateItemSgst(item);
+                        const gstRate = parseFloat(item.gst_rate || 0);
                         return (
-                            <div key={item.id} className="flex justify-between items-center bg-gray-50 p-2 rounded relative overflow-hidden">
+                            <div key={item.id} className="bg-gray-50 p-2 rounded relative overflow-hidden">
                                 {discount > 0 && <div className="absolute left-0 top-0 bottom-0 w-1 bg-green-500"></div>}
-                                <div className="flex-1 pl-2">
-                                    <div className="font-medium">{item.name}</div>
-                                    <div className="text-xs text-gray-500">
-                                        {discount > 0 ? (
-                                            <>
-                                                <span className="line-through text-red-400">₹{item.price_inr}</span>
-                                                <span className="ml-1 font-bold text-green-600">₹{discountedPrice.toFixed(2)}</span>
-                                            </>
-                                        ) : (
-                                            <span>₹{item.price_inr}</span>
+                                <div className="flex justify-between items-start">
+                                    <div className="flex-1 pl-2">
+                                        <div className="font-medium">{item.name}</div>
+                                        {item.hsn_code && <div className="text-xs text-gray-400">HSN: {item.hsn_code}</div>}
+                                        <div className="text-xs text-gray-500">
+                                            {discount > 0 ? (
+                                                <>
+                                                    <span className="line-through text-red-400">₹{item.price_inr}</span>
+                                                    <span className="ml-1 font-bold text-green-600">₹{discountedPrice.toFixed(2)}</span>
+                                                </>
+                                            ) : (
+                                                <span>₹{item.price_inr}</span>
+                                            )}
+                                            <span className="ml-1">x {item.quantity}</span>
+                                        </div>
+                                        {gstRate > 0 && (
+                                            <div className="text-xs text-gray-500 mt-1">
+                                                <span>Taxable: ₹{taxable.toFixed(2)}</span>
+                                                <span className="ml-2">CGST: ₹{cgst.toFixed(2)}</span>
+                                                <span className="ml-2">SGST: ₹{sgst.toFixed(2)}</span>
+                                            </div>
                                         )}
-                                        <span className="ml-1">x {item.quantity}</span>
                                     </div>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    <input
-                                        type="number"
-                                        className="w-12 border rounded px-1 text-center"
-                                        value={item.quantity}
-                                        onChange={(e) => updateQuantity(item.id, e.target.value)}
-                                        min="1"
-                                    />
-                                    <button onClick={() => removeFromCart(item.id)} className="text-red-500 hover:text-red-700"><Trash2 size={16} /></button>
+                                    <div className="flex items-center space-x-2">
+                                        <input
+                                            type="number"
+                                            className="w-12 border rounded px-1 text-center"
+                                            value={item.quantity}
+                                            onChange={(e) => updateQuantity(item.id, e.target.value)}
+                                            min="1"
+                                        />
+                                        <button onClick={() => removeFromCart(item.id)} className="text-red-500 hover:text-red-700"><Trash2 size={16} /></button>
+                                    </div>
                                 </div>
                             </div>
                         );
@@ -254,12 +298,26 @@ export default function Billing() {
                 <div className="p-4 border-t bg-gray-50 rounded-b-xl">
                     <div className="mb-4">
                         <div className="flex justify-between text-sm text-gray-500 mb-1">
-                            <span>Subtotal (Savings):</span>
-                            <span className="text-green-600 font-medium">- ₹{calculateSavings()}</span>
+                            <span>Subtotal (Taxable):</span>
+                            <span className="font-medium">₹ {calculateSubtotal().toFixed(2)}</span>
                         </div>
-                        <div className="flex justify-between text-xl font-bold">
-                            <span>Total:</span>
-                            <span>₹ {calculateTotal()}</span>
+                        <div className="flex justify-between text-sm text-gray-500 mb-1">
+                            <span>CGST:</span>
+                            <span className="font-medium text-blue-600">₹ {calculateTotalCgst().toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm text-gray-500 mb-1">
+                            <span>SGST:</span>
+                            <span className="font-medium text-blue-600">₹ {calculateTotalSgst().toFixed(2)}</span>
+                        </div>
+                        {parseFloat(calculateSavings()) > 0 && (
+                            <div className="flex justify-between text-sm text-gray-500 mb-1">
+                                <span>Savings:</span>
+                                <span className="text-green-600 font-medium">- ₹{calculateSavings()}</span>
+                            </div>
+                        )}
+                        <div className="flex justify-between text-xl font-bold border-t pt-2 mt-2">
+                            <span>Grand Total:</span>
+                            <span>₹ {calculateGrandTotal().toFixed(2)}</span>
                         </div>
                     </div>
 
