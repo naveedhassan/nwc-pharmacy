@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS products (
     base_price_inr DECIMAL(10, 2),
     manufacturer TEXT,
     is_active BOOLEAN DEFAULT TRUE,
-    reorder_level INTEGER DEFAULT 10,
+    min_stock_level INTEGER DEFAULT 10,
     supplier_id INTEGER REFERENCES suppliers(id)
 );
 

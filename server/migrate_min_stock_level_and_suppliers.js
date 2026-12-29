@@ -10,11 +10,11 @@ async function runMigration() {
     try {
         const fs = require('fs');
         const path = require('path');
-        const sql = fs.readFileSync(path.join(__dirname, 'db', 'add_reorder_level_and_suppliers.sql'), 'utf8');
+        const sql = fs.readFileSync(path.join(__dirname, 'db', 'add_min_stock_level_and_suppliers.sql'), 'utf8');
         await client.query('BEGIN');
         await client.query(sql);
         await client.query('COMMIT');
-        console.log('Migration successful: reorder_level and suppliers added');
+        console.log('Migration successful: min_stock_level and suppliers added');
     } catch (err) {
         await client.query('ROLLBACK');
         console.error('Migration failed:', err);
