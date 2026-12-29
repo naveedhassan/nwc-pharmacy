@@ -372,14 +372,20 @@ app.get('/api/invoices/:id', async (req, res) => {
 });
 
 app.post('/api/invoices', async (req, res) => {
-    const { customer_name, items, payment_method } = req.body; // items: [{ medicine_id, quantity }]
+    const { customer_name, items, payment_method } = req.body;
     const client = await pool.connect();
 
     try {
         await client.query('BEGIN');
 
-        // Calculate total
+        // Get GST rate from settings
+        const gstRateRes = await client.query("SELECT value FROM settings WHERE key = 'gst_rate'");
+        const gstRate = parseFloat(gstRateRes.rows.length > 0 ? gstRateRes.rows[0].value : '18');
+        const halfGst = gstRate / 2;
+
         let total = 0;
+        let cgstTotal = 0;
+        let sgstTotal = 0;
         const invoiceItems = [];
 
         for (const item of items) {
@@ -389,37 +395,96 @@ app.post('/api/invoices', async (req, res) => {
 
             if (med.stock_quantity < item.quantity) throw new Error(`Insufficient stock for medicine ${item.medicine_id}`);
 
-            const basePrice = parseFloat(med.price_inr);
+            const unitPrice = parseFloat(med.price_inr);
             const discount = parseFloat(med.discount_percentage || 0);
-            const discountedPrice = basePrice - (basePrice * (discount / 100));
+            const discountedUnitPrice = unitPrice - (unitPrice * (discount / 100));
 
-            total += discountedPrice * item.quantity;
-            invoiceItems.push({ ...item, price: discountedPrice, discount });
+            const lineTotal = discountedUnitPrice * item.quantity;
 
-            // Deduct stock
+            // Compute CGST and SGST (GST-inclusive pricing)
+            const baseTotal = lineTotal / (1 + gstRate / 100);
+            const cgst = baseTotal * (halfGst / 100);
+            const sgst = baseTotal * (halfGst / 100);
+
+            total += lineTotal;
+            cgstTotal += cgst;
+            sgstTotal += sgst;
+            invoiceItems.push({ ...item, price: discountedUnitPrice, discount, cgst, sgst });
+
             await client.query('UPDATE medicines SET stock_quantity = stock_quantity - $1 WHERE id = $2', [item.quantity, item.medicine_id]);
         }
 
-        // Create Invoice
         const invRes = await client.query(
-            'INSERT INTO invoices (customer_name, total_amount_inr, payment_method) VALUES ($1, $2, $3) RETURNING id',
-            [customer_name, total, payment_method || 'Cash']
+            'INSERT INTO invoices (customer_name, total_amount_inr, cgst_total, sgst_total, gst_rate, payment_method) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+            [customer_name, total, cgstTotal, sgstTotal, gstRate, payment_method || 'Cash']
         );
         const invoiceId = invRes.rows[0].id;
 
-        // Create Invoice Items
         for (const item of invoiceItems) {
             await client.query(
-                'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage) VALUES ($1, $2, $3, $4, $5)',
-                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount]
+                'INSERT INTO invoice_items (invoice_id, medicine_id, quantity, price_at_sale, discount_percentage, cgst, sgst) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+                [invoiceId, item.medicine_id, item.quantity, item.price, item.discount, item.cgst, item.sgst]
             );
         }
 
         await client.query('COMMIT');
-        res.json({ success: true, invoiceId, total: total.toFixed(2) });
+        res.json({ success: true, invoiceId, total: total.toFixed(2), cgst_total: cgstTotal.toFixed(2), sgst_total: sgstTotal.toFixed(2) });
     } catch (e) {
         await client.query('ROLLBACK');
         res.status(500).json({ error: e.message });
+    } finally {
+        client.release();
+    }
+});
+
+// Settings
+app.get('/api/settings', async (req, res) => {
+    try {
+        const result = await pool.query('SELECT key, value FROM settings ORDER BY id');
+        const settings = {};
+        for (const row of result.rows) {
+            settings[row.key] = row.value;
+        }
+        res.json(settings);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/settings', async (req, res) => {
+    const { pharmacy_gstin, drug_licence, gst_rate } = req.body;
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        if (pharmacy_gstin !== undefined) {
+            await client.query(
+                "INSERT INTO settings (key, value) VALUES ('pharmacy_gstin', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = CURRENT_TIMESTAMP",
+                [pharmacy_gstin]
+            );
+        }
+        if (drug_licence !== undefined) {
+            await client.query(
+                "INSERT INTO settings (key, value) VALUES ('drug_licence', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = CURRENT_TIMESTAMP",
+                [drug_licence]
+            );
+        }
+        if (gst_rate !== undefined) {
+            await client.query(
+                "INSERT INTO settings (key, value) VALUES ('gst_rate', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = CURRENT_TIMESTAMP",
+                [String(gst_rate)]
+            );
+        }
+        await client.query('COMMIT');
+
+        const result = await pool.query('SELECT key, value FROM settings ORDER BY id');
+        const settings = {};
+        for (const row of result.rows) {
+            settings[row.key] = row.value;
+        }
+        res.json(settings);
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: err.message });
     } finally {
         client.release();
     }
