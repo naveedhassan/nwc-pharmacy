@@ -48,7 +48,7 @@ export default function Invoices() {
             ]);
             if (!invoiceRes.ok) throw new Error('Failed to fetch');
             const data = await invoiceRes.json();
-            const settings = await settingsRes.json();
+            const settings = settingsRes.ok ? await settingsRes.json() : null;
             setSelectedInvoice(data.invoice);
             setInvoiceItems(data.items);
             setPharmacySettings(settings);
@@ -225,6 +225,7 @@ export default function Invoices() {
                         visibility: visible;
                     }
                     #receipt-content {
+                        display: block !important;
                         position: absolute;
                         left: 0;
                         top: 0;
@@ -364,11 +365,11 @@ export default function Invoices() {
                                                 <span className="font-medium">₹{totalTaxable()}</span>
                                             </div>
                                             <div className="flex justify-between">
-                                                <span className="text-gray-500">Total CGST (9%):</span>
+                                                <span className="text-gray-500">Total CGST:</span>
                                                 <span className="font-medium">₹{totalCGST()}</span>
                                             </div>
                                             <div className="flex justify-between">
-                                                <span className="text-gray-500">Total SGST (9%):</span>
+                                                <span className="text-gray-500">Total SGST:</span>
                                                 <span className="font-medium">₹{totalSGST()}</span>
                                             </div>
                                             <div className="flex justify-between text-base font-bold border-t pt-1">

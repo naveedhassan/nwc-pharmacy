@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL || 'postgres://neondb_owner:npg_YTtgNXW4nZ7i@ep-nameless-mouse-a4517b6p-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require'
+    connectionString: process.env.DATABASE_URL
 });
 
 async function migrate() {
