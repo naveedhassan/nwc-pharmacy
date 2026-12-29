@@ -12,7 +12,7 @@ app.use(express.json());
 
 // Database Connection
 const pool = new Pool({
-    connectionString: 'postgres://neondb_owner:npg_YTtgNXW4nZ7i@ep-nameless-mouse-a4517b6p-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require'
+    connectionString: process.env.DATABASE_URL || 'postgres://neondb_owner:npg_YTtgNXW4nZ7i@ep-nameless-mouse-a4517b6p-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require'
 });
 
 const multer = require('multer');
@@ -704,9 +704,28 @@ app.post('/api/h1-register/:id/prescription', upload.single('prescription'), asy
     try {
         if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
+        const mimeType = req.file.mimetype || 'image/png';
         const result = await pool.query(
-            'UPDATE h1_register SET prescription_image = $1 WHERE id = $2 RETURNING id',
-            [req.file.buffer, id]
+            'UPDATE h1_register SET prescription_image = $1, mime_type = $2 WHERE id = $3 RETURNING id',
+            [req.file.buffer, mimeType, id]
+        );
+        if (result.rows.length === 0) return res.status(404).json({ error: 'Register entry not found' });
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Upload prescription image by invoice ID
+app.post('/api/h1-register/invoice/:invoiceId/prescription', upload.single('prescription'), async (req, res) => {
+    const { invoiceId } = req.params;
+    try {
+        if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+
+        const mimeType = req.file.mimetype || 'image/png';
+        const result = await pool.query(
+            'UPDATE h1_register SET prescription_image = $1, mime_type = $2 WHERE invoice_id = $3 RETURNING id',
+            [req.file.buffer, mimeType, invoiceId]
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Register entry not found' });
         res.json({ success: true });
@@ -719,11 +738,12 @@ app.post('/api/h1-register/:id/prescription', upload.single('prescription'), asy
 app.get('/api/h1-register/:id/prescription', async (req, res) => {
     const { id } = req.params;
     try {
-        const result = await pool.query('SELECT prescription_image FROM h1_register WHERE id = $1', [id]);
+        const result = await pool.query('SELECT prescription_image, mime_type FROM h1_register WHERE id = $1', [id]);
         if (result.rows.length === 0 || !result.rows[0].prescription_image) {
             return res.status(404).json({ error: 'No prescription image found' });
         }
-        res.setHeader('Content-Type', 'image/png');
+        const mimeType = result.rows[0].mime_type || 'image/png';
+        res.setHeader('Content-Type', mimeType);
         res.send(result.rows[0].prescription_image);
     } catch (err) {
         res.status(500).json({ error: err.message });

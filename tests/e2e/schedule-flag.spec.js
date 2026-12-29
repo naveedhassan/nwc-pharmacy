@@ -10,7 +10,7 @@ test.describe('Schedule Flag Features', () => {
         await page.waitForURL('/');
     });
 
-    test('TC-022: Create Product with Schedule H1 flag', async ({ page }) => {
+    test('TC-029: Create Product with Schedule H1 flag', async ({ page }) => {
         await page.click('a[href="/products"]');
         await page.waitForURL('/products');
 
@@ -28,7 +28,7 @@ test.describe('Schedule Flag Features', () => {
         await expect(page.locator('text=H1')).toBeVisible();
     });
 
-    test('TC-023: Billing requires Rx fields for scheduled products', async ({ page }) => {
+    test('TC-030: Billing requires Rx fields for scheduled products', async ({ page }) => {
         await page.click('a[href="/products"]');
         await page.waitForURL('/products');
 
@@ -39,7 +39,7 @@ test.describe('Schedule Flag Features', () => {
         await page.fill('input[name="base_price_inr"]', '200.00');
         await page.selectOption('select[name="schedule_flag"]', 'H');
         await page.click('button[type="submit"]:has-text("Create Product")');
-        await page.waitForTimeout(500);
+        await expect(page.locator(`text=${prodName}`)).toBeVisible();
 
         await page.click('a[href="/inventory"]');
         await page.click('button:has-text("Add Medicine")');
@@ -49,7 +49,7 @@ test.describe('Schedule Flag Features', () => {
         await page.fill('input[name="expiry_date"]', '2025-12-31');
         await page.click('button[type="submit"]:has-text("Save Medicine")');
         await page.waitForSelector('text=Add New Medicine', { state: 'hidden' });
-        await page.waitForTimeout(500);
+        await expect(page.locator(`text=${prodName}`)).toBeVisible();
 
         await page.click('a[href="/billing"]');
         await page.waitForURL('/billing');
@@ -69,14 +69,14 @@ test.describe('Schedule Flag Features', () => {
         await expect(page.locator('text=Created')).toBeVisible();
     });
 
-    test('TC-024: H1 Register page displays entries', async ({ page }) => {
+    test('TC-031: H1 Register page displays entries', async ({ page }) => {
         await page.click('a[href="/h1-register"]');
         await page.waitForURL('/h1-register');
 
         await expect(page.locator('h1:has-text("H1 Register")')).toBeVisible();
     });
 
-    test('TC-025: Sidebar navigation includes H1 Register', async ({ page }) => {
+    test('TC-032: Sidebar navigation includes H1 Register', async ({ page }) => {
         await expect(page.locator('a[href="/h1-register"]')).toBeVisible();
         await expect(page.locator('a[href="/h1-register"]')).toContainText('H1 Register');
     });

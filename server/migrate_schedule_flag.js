@@ -2,7 +2,7 @@ require('dotenv').config();
 const { Pool } = require('pg');
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL || 'postgres://neondb_owner:npg_YTtgNXW4nZ7i@ep-nameless-mouse-a4517b6p-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require'
+    connectionString: process.env.DATABASE_URL
 });
 
 async function migrate() {
@@ -11,9 +11,18 @@ async function migrate() {
         console.log("Starting Migration: schedule_flag and h1_register...");
         await client.query('BEGIN');
 
-        console.log("Adding schedule_flag column to products...");
+        console.log("Creating schedule_flag enum type (if not exists)...");
         await client.query(`
-            ALTER TABLE products ADD COLUMN IF NOT EXISTS schedule_flag TEXT NOT NULL DEFAULT 'none';
+            DO $$ BEGIN
+                CREATE TYPE schedule_flag_type AS ENUM ('none', 'H', 'H1');
+            EXCEPTION
+                WHEN duplicate_object THEN NULL;
+            END $$;
+        `);
+
+        console.log("Adding schedule_flag column to products using enum...");
+        await client.query(`
+            ALTER TABLE products ADD COLUMN IF NOT EXISTS schedule_flag schedule_flag_type NOT NULL DEFAULT 'none';
         `);
 
         console.log("Creating h1_register table...");
@@ -27,9 +36,14 @@ async function migrate() {
                 doctor_name TEXT NOT NULL,
                 rx_number TEXT NOT NULL,
                 prescription_image BYTEA,
+                mime_type TEXT DEFAULT 'image/png',
                 dispensed_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 quantity INTEGER NOT NULL DEFAULT 1
             );
+        `);
+        console.log("Adding mime_type column if missing...");
+        await client.query(`
+            ALTER TABLE h1_register ADD COLUMN IF NOT EXISTS mime_type TEXT DEFAULT 'image/png';
         `);
 
         await client.query('COMMIT');

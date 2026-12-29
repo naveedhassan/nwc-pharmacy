@@ -103,6 +103,7 @@ export default function Billing() {
     const [paymentMethod, setPaymentMethod] = useState('Cash');
     const [doctorName, setDoctorName] = useState('');
     const [rxNumber, setRxNumber] = useState('');
+    const [prescriptionFile, setPrescriptionFile] = useState(null);
 
     const hasScheduledProduct = cart.some(item => item.schedule_flag === 'H' || item.schedule_flag === 'H1');
 
@@ -135,7 +136,14 @@ export default function Billing() {
 
             const data = await res.json();
             if (data.success) {
-                // Wait a moment to show processing state before success
+                if (prescriptionFile && data.invoiceId) {
+                    const formData = new FormData();
+                    formData.append('prescription', prescriptionFile);
+                    await fetch(`/api/h1-register/invoice/${data.invoiceId}/prescription`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                }
                 setTimeout(() => {
                     setSuccess(`Invoice #${data.invoiceId} Created!`);
                     setCart([]);
@@ -143,9 +151,8 @@ export default function Billing() {
                     setPaymentMethod('Cash');
                     setDoctorName('');
                     setRxNumber('');
+                    setPrescriptionFile(null);
                     fetchMedicines(page, searchTerm);
-                    // Note: We do NOT set loading(false) here. 
-                    // It stays true so the modal waits for user to click Close.
                 }, 1000);
             } else {
                 alert('Error: ' + data.error);
@@ -248,6 +255,16 @@ export default function Billing() {
                                 value={rxNumber}
                                 onChange={(e) => setRxNumber(e.target.value)}
                             />
+                            <div>
+                                <label className="block text-xs font-medium text-gray-600 mb-1">Prescription Image (optional)</label>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    capture="environment"
+                                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                                    onChange={(e) => setPrescriptionFile(e.target.files[0])}
+                                />
+                            </div>
                         </div>
                     )}
                 </div>
