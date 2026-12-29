@@ -9,6 +9,7 @@ import Billing from './pages/Billing';
 import Invoices from './pages/Invoices';
 import PurchaseOrders from './pages/PurchaseOrders';
 import Products from './pages/Products';
+import Settings from './pages/Settings';
 import Layout from './components/Layout';
 import PrivateRoute from './components/PrivateRoute';
 
@@ -33,6 +34,7 @@ function App() {
                         <Route path="invoices" element={<Invoices />} />
                         <Route path="purchase-orders" element={<PurchaseOrders />} />
                         <Route path="products" element={<Products />} />
+                        <Route path="settings" element={<Settings />} />
                     </Route>
                 </Routes>
             </Router>

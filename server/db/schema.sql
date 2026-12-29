@@ -39,6 +39,17 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS pharmacy_settings (
+    id INTEGER PRIMARY KEY DEFAULT 1,
+    pharmacy_gstin VARCHAR(15) DEFAULT '',
+    drug_licence_number VARCHAR(100) DEFAULT '',
+    CONSTRAINT single_row CHECK (id = 1)
+);
+
+INSERT INTO pharmacy_settings (id, pharmacy_gstin, drug_licence_number)
+VALUES (1, '', '')
+ON CONFLICT (id) DO NOTHING;
+
 -- Insert default user (admin/admin123)
 INSERT INTO users (username, password_hash, role) 
 VALUES ('admin', 'admin123', 'admin') 

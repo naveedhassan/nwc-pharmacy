@@ -663,6 +663,46 @@ app.get('/api/dashboard/expiring-soon', async (req, res) => {
     }
 });
 
+// Settings endpoints
+app.get('/api/settings', async (req, res) => {
+    try {
+        const result = await pool.query('SELECT * FROM pharmacy_settings LIMIT 1');
+        if (result.rows.length === 0) {
+            return res.json({ pharmacy_gstin: '', drug_licence_number: '' });
+        }
+        res.json(result.rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/settings', async (req, res) => {
+    const pharmacy_gstin = req.body.pharmacy_gstin ?? '';
+    const drug_licence_number = req.body.drug_licence_number ?? '';
+
+    if (typeof pharmacy_gstin !== 'string' || (pharmacy_gstin !== '' && !/^[A-Z0-9]{15}$/.test(pharmacy_gstin))) {
+        return res.status(400).json({ error: 'GSTIN must be exactly 15 alphanumeric characters' });
+    }
+    if (typeof drug_licence_number !== 'string') {
+        return res.status(400).json({ error: 'Drug licence number must be a string' });
+    }
+
+    try {
+        const result = await pool.query(
+            `INSERT INTO pharmacy_settings (id, pharmacy_gstin, drug_licence_number)
+             VALUES (1, $1, $2)
+             ON CONFLICT (id) DO UPDATE SET
+               pharmacy_gstin = EXCLUDED.pharmacy_gstin,
+               drug_licence_number = EXCLUDED.drug_licence_number
+             RETURNING *`,
+            [pharmacy_gstin, drug_licence_number]
+        );
+        res.json(result.rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 if (require.main === module) {
     app.listen(port, () => {
         console.log(`Server running on port ${port}`);
