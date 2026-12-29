@@ -46,17 +46,19 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS settings (
-    id SERIAL PRIMARY KEY,
-    key VARCHAR(100) UNIQUE NOT NULL,
-    value TEXT,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE IF NOT EXISTS pharmacy_settings (
+    id INTEGER PRIMARY KEY DEFAULT 1,
+    pharmacy_gstin VARCHAR(15) DEFAULT '',
+    drug_licence_number VARCHAR(100) DEFAULT '',
+    gst_rate INT DEFAULT 18,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT single_row CHECK (id = 1)
 );
+
+INSERT INTO pharmacy_settings (id, pharmacy_gstin, drug_licence_number, gst_rate)
+VALUES (1, '', '', 18)
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO users (username, password_hash, role) 
 VALUES ('admin', 'admin123', 'admin') 
 ON CONFLICT (username) DO NOTHING;
-
-INSERT INTO settings (key, value) VALUES ('pharmacy_gstin', '') ON CONFLICT (key) DO NOTHING;
-INSERT INTO settings (key, value) VALUES ('drug_licence', '') ON CONFLICT (key) DO NOTHING;
-INSERT INTO settings (key, value) VALUES ('gst_rate', '18') ON CONFLICT (key) DO NOTHING;

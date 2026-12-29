@@ -27,11 +27,6 @@ app.post('/api/login', async (req, res) => {
         const result = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
         if (result.rows.length > 0) {
             const user = result.rows[0];
-            // In a real app, use bcrypt to compare hashes. simplify for now or use plain text if requested (but plan said hash). 
-            // Plan said hash, but didn't specify library. I'll stick to simple check for demo to avoid bcrypt complexity for now if not installed.
-            // Wait, plan implies 'password_hash'. I should check if user pass matches.
-            // For this initial step, I will assume plain text match or simple hash. 
-            // PLEASE NOTE: In production, use bcrypt. Here matching string for simplicity as 'admin123' was inserted directly.
             if (user.password_hash === password) {
                 res.json({ success: true, user: { id: user.id, username: user.username, role: user.role } });
             } else {
@@ -81,7 +76,6 @@ app.get('/api/medicines', async (req, res) => {
     }
 });
 
-// Products API
 // Products API
 app.get('/api/products', async (req, res) => {
     try {
@@ -139,7 +133,7 @@ app.post('/api/products', async (req, res) => {
         );
         res.json(result.rows[0]);
     } catch (err) {
-        if (err.code === '23505') { // Unique violation
+        if (err.code === '23505') {
             return res.status(400).json({ error: 'Product with this name already exists' });
         }
         res.status(500).json({ error: err.message });
@@ -175,15 +169,12 @@ app.post('/api/medicines', async (req, res) => {
         await client.query('BEGIN');
 
         let prodId = product_id;
-        let prodName = name; // Fallback name
+        let prodName = name;
 
-        // 1. Resolve Product ID
         if (prodId) {
             const pRes = await client.query('SELECT name FROM products WHERE id = $1', [prodId]);
             if (pRes.rows.length > 0) prodName = pRes.rows[0].name;
         } else {
-            // Fallback: Check by name (Required for legacy calls or quick add if allowed, but requirement is STRICT)
-            // User requested "Select Available Product". So we expect product to exist.
             const prodRes = await client.query('SELECT id FROM products WHERE name = $1', [name]);
             if (prodRes.rows.length > 0) {
                 prodId = prodRes.rows[0].id;
@@ -192,7 +183,6 @@ app.post('/api/medicines', async (req, res) => {
             }
         }
 
-        // 2. Insert Inventory Batch
         const result = await client.query(
             'INSERT INTO medicines (name, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage, location, product_id, cost_price) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *',
             [prodName, batch_number, stock_quantity, price_inr, expiry_date, discount_percentage || 0, location, prodId, req.body.cost_price || null]
@@ -241,20 +231,16 @@ app.post('/api/medicines/:id/adjust', async (req, res) => {
     try {
         await client.query('BEGIN');
 
-        // Get current stock
         const medRes = await client.query('SELECT stock_quantity FROM medicines WHERE id = $1', [id]);
         if (medRes.rows.length === 0) {
             throw new Error('Medicine not found');
         }
         const old_quantity = medRes.rows[0].stock_quantity;
 
-        // Validations
         if (new_quantity < 0) throw new Error('Quantity cannot be negative');
 
-        // Update medicine stock
         await client.query('UPDATE medicines SET stock_quantity = $1 WHERE id = $2', [new_quantity, id]);
 
-        // Log adjustment
         await client.query(
             'INSERT INTO inventory_adjustments (medicine_id, old_quantity, new_quantity, reason) VALUES ($1, $2, $3, $4)',
             [id, old_quantity, new_quantity, reason]
@@ -287,7 +273,7 @@ app.get('/api/inventory/adjustments', async (req, res) => {
         }
         if (endDate) {
             conditions.push(`ia.created_at <= $${params.length + 1}`);
-            params.push(endDate + ' 23:59:59'); // Include the end date fully
+            params.push(endDate + ' 23:59:59');
         }
         if (medicine_id) {
             conditions.push(`ia.medicine_id = $${params.length + 1}`);
@@ -378,9 +364,9 @@ app.post('/api/invoices', async (req, res) => {
     try {
         await client.query('BEGIN');
 
-        // Get GST rate from settings
-        const gstRateRes = await client.query("SELECT value FROM settings WHERE key = 'gst_rate'");
-        const gstRate = parseFloat(gstRateRes.rows.length > 0 ? gstRateRes.rows[0].value : '18');
+        // Get GST rate from pharmacy_settings
+        const settingsRes = await client.query('SELECT gst_rate FROM pharmacy_settings WHERE id = 1');
+        const gstRate = settingsRes.rows.length > 0 ? parseInt(settingsRes.rows[0].gst_rate) : 18;
         const halfGst = gstRate / 2;
 
         let total = 0;
@@ -440,48 +426,53 @@ app.post('/api/invoices', async (req, res) => {
 // Settings
 app.get('/api/settings', async (req, res) => {
     try {
-        const result = await pool.query('SELECT key, value FROM settings ORDER BY id');
-        const settings = {};
-        for (const row of result.rows) {
-            settings[row.key] = row.value;
+        const result = await pool.query('SELECT pharmacy_gstin, drug_licence_number, gst_rate FROM pharmacy_settings WHERE id = 1');
+        if (result.rows.length === 0) {
+            return res.json({ pharmacy_gstin: '', drug_licence_number: '', gst_rate: 18 });
         }
-        res.json(settings);
+        res.json(result.rows[0]);
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
 
 app.put('/api/settings', async (req, res) => {
-    const { pharmacy_gstin, drug_licence, gst_rate } = req.body;
+    const { pharmacy_gstin, drug_licence_number, gst_rate } = req.body;
     const client = await pool.connect();
+
     try {
-        await client.query('BEGIN');
-        if (pharmacy_gstin !== undefined) {
-            await client.query(
-                "INSERT INTO settings (key, value) VALUES ('pharmacy_gstin', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = CURRENT_TIMESTAMP",
-                [pharmacy_gstin]
-            );
-        }
-        if (drug_licence !== undefined) {
-            await client.query(
-                "INSERT INTO settings (key, value) VALUES ('drug_licence', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = CURRENT_TIMESTAMP",
-                [drug_licence]
-            );
-        }
         if (gst_rate !== undefined) {
+            const validRates = [0, 5, 12, 18];
+            const rate = parseInt(gst_rate);
+            if (!validRates.includes(rate)) {
+                return res.status(400).json({ error: 'Invalid gst_rate. Must be one of: 0, 5, 12, 18' });
+            }
+        }
+
+        await client.query('BEGIN');
+
+        const result = await client.query(
+            `UPDATE pharmacy_settings SET
+             pharmacy_gstin = COALESCE($1, pharmacy_gstin),
+             drug_licence_number = COALESCE($2, drug_licence_number),
+             gst_rate = COALESCE($3, gst_rate),
+             updated_at = CURRENT_TIMESTAMP
+             WHERE id = 1
+             RETURNING pharmacy_gstin, drug_licence_number, gst_rate`,
+            [pharmacy_gstin, drug_licence_number, gst_rate !== undefined ? parseInt(gst_rate) : undefined]
+        );
+
+        if (result.rows.length === 0) {
             await client.query(
-                "INSERT INTO settings (key, value) VALUES ('gst_rate', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = CURRENT_TIMESTAMP",
-                [String(gst_rate)]
+                'INSERT INTO pharmacy_settings (id, pharmacy_gstin, drug_licence_number, gst_rate) VALUES (1, $1, $2, $3)',
+                [pharmacy_gstin || '', drug_licence_number || '', gst_rate !== undefined ? parseInt(gst_rate) : 18]
             );
         }
+
         await client.query('COMMIT');
 
-        const result = await pool.query('SELECT key, value FROM settings ORDER BY id');
-        const settings = {};
-        for (const row of result.rows) {
-            settings[row.key] = row.value;
-        }
-        res.json(settings);
+        const settings = await client.query('SELECT pharmacy_gstin, drug_licence_number, gst_rate FROM pharmacy_settings WHERE id = 1');
+        res.json(settings.rows[0]);
     } catch (err) {
         await client.query('ROLLBACK');
         res.status(500).json({ error: err.message });
@@ -499,7 +490,6 @@ app.get('/api/purchase-orders', async (req, res) => {
 
         let whereClause = '';
         if (search) {
-            // Search by supplier name or ID (casted to text)
             whereClause = `WHERE po.supplier_name ILIKE $1 OR CAST(po.id AS TEXT) ILIKE $1`;
             params.push(`%${search}%`);
         }
@@ -530,9 +520,7 @@ app.get('/api/purchase-orders', async (req, res) => {
             LIMIT $${params.length + 1} OFFSET $${params.length + 2}
         `;
 
-        // Count Query for pagination
         const countQuery = `SELECT COUNT(*) FROM purchase_orders po ${whereClause}`;
-
         const queryParams = [...params, limit, offset];
 
         const [result, countResult] = await Promise.all([
@@ -582,7 +570,6 @@ app.post('/api/purchase-orders', async (req, res) => {
 
 app.post('/api/purchase-orders/:id/receive', upload.single('receipt'), async (req, res) => {
     const { id } = req.params;
-    // req.body.items might be a JSON string if sent via FormData
     let items = req.body.items;
     if (typeof items === 'string') {
         try {
@@ -599,7 +586,6 @@ app.post('/api/purchase-orders/:id/receive', upload.single('receipt'), async (re
         await client.query('BEGIN');
         await client.query("UPDATE purchase_orders SET status = 'completed' WHERE id = $1", [id]);
 
-        // Upload Receipt if exists
         if (req.file) {
             await client.query(
                 'INSERT INTO po_receipts (purchase_order_id, file_name, mime_type, file_data) VALUES ($1, $2, $3, $4)',
@@ -641,7 +627,6 @@ app.post('/api/purchase-orders/:id/receive', upload.single('receipt'), async (re
     }
 });
 
-
 app.post('/api/purchase-orders/:id/cancel', async (req, res) => {
     const { id } = req.params;
     try {
@@ -650,7 +635,7 @@ app.post('/api/purchase-orders/:id/cancel', async (req, res) => {
             [id]
         );
         if (result.rows.length === 0) {
-            return res.status(400).json({ error: 'Order cannot be cancelled (must be pending)' }); // Or 404
+            return res.status(400).json({ error: 'Order cannot be cancelled (must be pending)' });
         }
         res.json({ success: true, order: result.rows[0] });
     } catch (err) {
@@ -658,7 +643,6 @@ app.post('/api/purchase-orders/:id/cancel', async (req, res) => {
     }
 });
 
-// Upload Receipt for existing/completed endpoint
 app.post('/api/purchase-orders/:id/receipt', upload.single('receipt'), async (req, res) => {
     const { id } = req.params;
     try {
@@ -687,7 +671,6 @@ app.get('/api/purchase-orders/:id/receipt', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
-
 
 // Dashboard
 app.get('/api/dashboard/stats', async (req, res) => {
