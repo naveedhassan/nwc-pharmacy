@@ -85,11 +85,24 @@ export default function Billing() {
         setCart(cart.filter(item => item.id !== id));
     };
 
+    const calculateGst = () => {
+        let totalCgst = 0, totalSgst = 0, totalTaxable = 0;
+        cart.forEach(item => {
+            const discount = item.discount_percentage || 0;
+            const gstRate = parseFloat(item.gst_rate || 0);
+            const discountedPrice = item.price_inr * (1 - discount / 100);
+            const cgst = discountedPrice * (gstRate / 2 / 100);
+            const sgst = discountedPrice * (gstRate / 2 / 100);
+            totalCgst += cgst * item.quantity;
+            totalSgst += sgst * item.quantity;
+            totalTaxable += discountedPrice * item.quantity;
+        });
+        return { totalCgst, totalSgst, totalTaxable };
+    };
+
     const calculateTotal = () => {
-        return cart.reduce((total, item) => {
-            const price = item.price_inr * (1 - (item.discount_percentage || 0) / 100);
-            return total + (price * item.quantity);
-        }, 0).toFixed(2);
+        const { totalCgst, totalSgst, totalTaxable } = calculateGst();
+        return (totalTaxable + totalCgst + totalSgst).toFixed(2);
     };
 
     const calculateSavings = () => {
@@ -217,33 +230,47 @@ export default function Billing() {
                 <div className="flex-1 overflow-auto p-4 space-y-3">
                     {cart.map(item => {
                         const discount = item.discount_percentage || 0;
+                        const gstRate = parseFloat(item.gst_rate || 0);
                         const discountedPrice = item.price_inr * (1 - discount / 100);
+                        const cgst = discountedPrice * (gstRate / 2 / 100);
+                        const sgst = discountedPrice * (gstRate / 2 / 100);
+                        const totalWithGst = (discountedPrice + cgst + sgst) * item.quantity;
                         return (
-                            <div key={item.id} className="flex justify-between items-center bg-gray-50 p-2 rounded relative overflow-hidden">
+                            <div key={item.id} className="bg-gray-50 p-2 rounded relative overflow-hidden">
                                 {discount > 0 && <div className="absolute left-0 top-0 bottom-0 w-1 bg-green-500"></div>}
-                                <div className="flex-1 pl-2">
-                                    <div className="font-medium">{item.name}</div>
-                                    <div className="text-xs text-gray-500">
-                                        {discount > 0 ? (
-                                            <>
-                                                <span className="line-through text-red-400">₹{item.price_inr}</span>
-                                                <span className="ml-1 font-bold text-green-600">₹{discountedPrice.toFixed(2)}</span>
-                                            </>
-                                        ) : (
-                                            <span>₹{item.price_inr}</span>
-                                        )}
-                                        <span className="ml-1">x {item.quantity}</span>
+                                <div className="flex justify-between items-center">
+                                    <div className="flex-1 pl-2">
+                                        <div className="font-medium">{item.name}</div>
+                                        <div className="text-xs text-gray-500">
+                                            {discount > 0 ? (
+                                                <>
+                                                    <span className="line-through text-red-400">₹{item.price_inr}</span>
+                                                    <span className="ml-1 font-bold text-green-600">₹{discountedPrice.toFixed(2)}</span>
+                                                </>
+                                            ) : (
+                                                <span>₹{item.price_inr}</span>
+                                            )}
+                                            <span className="ml-1">x {item.quantity}</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <input
+                                            type="number"
+                                            className="w-12 border rounded px-1 text-center"
+                                            value={item.quantity}
+                                            onChange={(e) => updateQuantity(item.id, e.target.value)}
+                                            min="1"
+                                        />
+                                        <button onClick={() => removeFromCart(item.id)} className="text-red-500 hover:text-red-700"><Trash2 size={16} /></button>
                                     </div>
                                 </div>
-                                <div className="flex items-center space-x-2">
-                                    <input
-                                        type="number"
-                                        className="w-12 border rounded px-1 text-center"
-                                        value={item.quantity}
-                                        onChange={(e) => updateQuantity(item.id, e.target.value)}
-                                        min="1"
-                                    />
-                                    <button onClick={() => removeFromCart(item.id)} className="text-red-500 hover:text-red-700"><Trash2 size={16} /></button>
+                                {gstRate > 0 && (
+                                    <div className="text-xs text-gray-400 mt-1 pl-2">
+                                        CGST: ₹{cgst.toFixed(2)} | SGST: ₹{sgst.toFixed(2)}
+                                    </div>
+                                )}
+                                <div className="text-xs font-semibold text-gray-600 mt-0.5 pl-2">
+                                    Total: ₹{totalWithGst.toFixed(2)}
                                 </div>
                             </div>
                         );
@@ -257,6 +284,18 @@ export default function Billing() {
                             <span>Subtotal (Savings):</span>
                             <span className="text-green-600 font-medium">- ₹{calculateSavings()}</span>
                         </div>
+                        {cart.some(item => parseFloat(item.gst_rate || 0) > 0) && (
+                            <>
+                                <div className="flex justify-between text-sm text-gray-500 mb-1">
+                                    <span>CGST:</span>
+                                    <span>₹{calculateGst().totalCgst.toFixed(2)}</span>
+                                </div>
+                                <div className="flex justify-between text-sm text-gray-500 mb-1">
+                                    <span>SGST:</span>
+                                    <span>₹{calculateGst().totalSgst.toFixed(2)}</span>
+                                </div>
+                            </>
+                        )}
                         <div className="flex justify-between text-xl font-bold">
                             <span>Total:</span>
                             <span>₹ {calculateTotal()}</span>

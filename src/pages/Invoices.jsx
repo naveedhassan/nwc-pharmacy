@@ -90,9 +90,9 @@ export default function Invoices() {
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {loading ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">Loading invoices...</td></tr>
+                                <tr><td colSpan="6" className="px-6 py-10 text-center text-gray-500">Loading invoices...</td></tr>
                             ) : invoices.length === 0 ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">No invoices found</td></tr>
+                                <tr><td colSpan="6" className="px-6 py-10 text-center text-gray-500">No invoices found</td></tr>
                             ) : (
                                 invoices.map((invoice, index) => (
                                     <tr
@@ -235,10 +235,13 @@ export default function Invoices() {
                             <table className="min-w-full divide-y divide-gray-200 border rounded-lg overflow-hidden print:border-gray-300">
                                 <thead className="bg-gray-50 print:bg-gray-100">
                                     <tr>
+                                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">HSN</th>
                                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Item</th>
                                         <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Qty</th>
                                         <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Price</th>
                                         <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Discount</th>
+                                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">CGST</th>
+                                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">SGST</th>
                                         <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
                                     </tr>
                                 </thead>
@@ -247,9 +250,12 @@ export default function Invoices() {
                                         const discount = parseFloat(item.discount_percentage || 0);
                                         const finalPrice = parseFloat(item.price_at_sale);
                                         const originalPrice = discount > 0 ? (finalPrice / (1 - discount / 100)) : finalPrice;
+                                        const cgst = parseFloat(item.cgst_amount || 0) * item.quantity;
+                                        const sgst = parseFloat(item.sgst_amount || 0) * item.quantity;
 
                                         return (
                                             <tr key={idx}>
+                                                <td className="px-4 py-3 text-sm text-gray-500">{item.hsn_code || '-'}</td>
                                                 <td className="px-4 py-3 text-sm font-medium text-gray-900">{item.medicine_name}</td>
                                                 <td className="px-4 py-3 text-sm text-gray-500 text-right">{item.quantity}</td>
                                                 <td className="px-4 py-3 text-sm text-gray-500 text-right">
@@ -265,14 +271,30 @@ export default function Invoices() {
                                                 <td className="px-4 py-3 text-sm text-center text-gray-500 text-right">
                                                     {discount > 0 ? <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded-full font-bold print:border print:border-gray-300">{discount}%</span> : '-'}
                                                 </td>
+                                                <td className="px-4 py-3 text-sm text-gray-500 text-right">₹{cgst.toFixed(2)}</td>
+                                                <td className="px-4 py-3 text-sm text-gray-500 text-right">₹{sgst.toFixed(2)}</td>
                                                 <td className="px-4 py-3 text-sm font-bold text-gray-800 text-right">
-                                                    ₹{(item.quantity * finalPrice).toFixed(2)}
+                                                    ₹{((finalPrice + parseFloat(item.cgst_amount || 0) + parseFloat(item.sgst_amount || 0)) * item.quantity).toFixed(2)}
                                                 </td>
                                             </tr>
                                         );
                                     })}
                                 </tbody>
                             </table>
+
+                            {/* GST subtotals */}
+                            {invoiceItems.some(item => parseFloat(item.cgst_amount || 0) > 0 || parseFloat(item.sgst_amount || 0) > 0) && (
+                                <div className="mt-4 space-y-1 text-sm">
+                                    <div className="flex justify-end space-x-8">
+                                        <span className="text-gray-500">Total CGST:</span>
+                                        <span className="font-semibold w-20 text-right">₹{invoiceItems.reduce((sum, i) => sum + parseFloat(i.cgst_amount || 0) * i.quantity, 0).toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-end space-x-8">
+                                        <span className="text-gray-500">Total SGST:</span>
+                                        <span className="font-semibold w-20 text-right">₹{invoiceItems.reduce((sum, i) => sum + parseFloat(i.sgst_amount || 0) * i.quantity, 0).toFixed(2)}</span>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <div className="p-4 border-t bg-gray-50 flex justify-end space-x-3 no-print">
