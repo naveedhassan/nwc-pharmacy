@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_settings (
     pharmacy_gstin VARCHAR(15) DEFAULT '',
     drug_licence_number VARCHAR(100) DEFAULT '',
     address TEXT DEFAULT '',
+    gst_rate INTEGER DEFAULT 0 CHECK (gst_rate IN (0, 5, 12, 18)),
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT single_row CHECK (id = 1)
 );

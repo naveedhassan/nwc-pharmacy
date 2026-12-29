@@ -700,19 +700,20 @@ app.get('/api/settings', async (req, res) => {
 });
 
 app.put('/api/settings', async (req, res) => {
-    const { pharmacy_name, pharmacy_gstin, drug_licence_number, address } = req.body;
+    const { pharmacy_name, pharmacy_gstin, drug_licence_number, address, gst_rate } = req.body;
     try {
         const result = await pool.query(
-            `INSERT INTO pharmacy_settings (id, pharmacy_name, pharmacy_gstin, drug_licence_number, address)
-             VALUES (1, $1, $2, $3, $4)
+            `INSERT INTO pharmacy_settings (id, pharmacy_name, pharmacy_gstin, drug_licence_number, address, gst_rate)
+             VALUES (1, $1, $2, $3, $4, $5)
              ON CONFLICT (id) DO UPDATE SET
                pharmacy_name = COALESCE(NULLIF(EXCLUDED.pharmacy_name, ''), pharmacy_settings.pharmacy_name),
                pharmacy_gstin = COALESCE(NULLIF(EXCLUDED.pharmacy_gstin, ''), pharmacy_settings.pharmacy_gstin),
                drug_licence_number = COALESCE(NULLIF(EXCLUDED.drug_licence_number, ''), pharmacy_settings.drug_licence_number),
                address = COALESCE(NULLIF(EXCLUDED.address, ''), pharmacy_settings.address),
+               gst_rate = COALESCE(EXCLUDED.gst_rate, pharmacy_settings.gst_rate),
                updated_at = CURRENT_TIMESTAMP
              RETURNING *`,
-            [pharmacy_name || '', pharmacy_gstin || '', drug_licence_number || '', address || '']
+            [pharmacy_name || '', pharmacy_gstin || '', drug_licence_number || '', address || '', gst_rate !== undefined ? gst_rate : 0]
         );
         res.json(result.rows[0]);
     } catch (err) {

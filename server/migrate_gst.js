@@ -11,7 +11,8 @@ async function runMigrations() {
     const migrations = [
         'add_gst_to_products.sql',
         'add_gst_to_invoice_items.sql',
-        'create_pharmacy_settings.sql'
+        'create_pharmacy_settings.sql',
+        'add_gst_rate_to_settings.sql'
     ];
 
     const client = await pool.connect();

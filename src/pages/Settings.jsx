@@ -6,7 +6,8 @@ export default function Settings() {
         pharmacy_name: '',
         pharmacy_gstin: '',
         drug_licence_number: '',
-        address: ''
+        address: '',
+        gst_rate: 0
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -25,7 +26,8 @@ export default function Settings() {
                 pharmacy_name: data.pharmacy_name || '',
                 pharmacy_gstin: data.pharmacy_gstin || '',
                 drug_licence_number: data.drug_licence_number || '',
-                address: data.address || ''
+                address: data.address || '',
+                gst_rate: data.gst_rate || 0
             });
         } catch (err) {
             console.error('Error fetching settings:', err);
@@ -47,10 +49,11 @@ export default function Settings() {
         setSaving(true);
         setMessage({ type: '', text: '' });
         try {
+            const payload = { ...formData, gst_rate: parseInt(formData.gst_rate, 10) };
             const res = await fetch('/api/settings', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
+                body: JSON.stringify(payload)
             });
             if (res.ok) {
                 setMessage({ type: 'success', text: 'Settings saved successfully' });
@@ -127,6 +130,22 @@ export default function Settings() {
                             value={formData.address}
                             onChange={handleChange}
                         />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Default GST Rate (%)</label>
+                        <select
+                            name="gst_rate"
+                            className="w-full border rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            value={formData.gst_rate}
+                            onChange={handleChange}
+                        >
+                            <option value={0}>0%</option>
+                            <option value={5}>5%</option>
+                            <option value={12}>12%</option>
+                            <option value={18}>18%</option>
+                        </select>
+                        <p className="text-xs text-gray-400 mt-1">Default GST rate for products without a specific rate</p>
                     </div>
 
                     {message.text && (
