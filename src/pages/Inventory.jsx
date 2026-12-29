@@ -34,6 +34,7 @@ export default function Inventory() {
         cost_price: '',
         expiry_date: '',
         discount_percentage: '',
+        gst_rate: '',
         location: ''
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -118,6 +119,7 @@ export default function Inventory() {
             cost_price: med.cost_price || '',
             expiry_date: med.expiry_date ? new Date(med.expiry_date).toISOString().split('T')[0] : '',
             discount_percentage: med.discount_percentage || '',
+            gst_rate: med.gst_rate || '',
             location: med.location || ''
         });
         setShowModal(true);
@@ -127,7 +129,7 @@ export default function Inventory() {
         setEditingId(null);
         setProductFilter('');
         setProductFilter('');
-        setFormData({ product_id: '', name: '', batch_number: '', stock_quantity: '', price_inr: '', cost_price: '', expiry_date: '', discount_percentage: '', location: '' });
+        setFormData({ product_id: '', name: '', batch_number: '', stock_quantity: '', price_inr: '', cost_price: '', expiry_date: '', discount_percentage: '', gst_rate: '', location: '' });
         setShowModal(false);
     };
 
@@ -274,6 +276,7 @@ export default function Inventory() {
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price (INR)</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Discount (%)</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">GST (%)</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Expiry</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -281,9 +284,9 @@ export default function Inventory() {
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {loading ? (
-                                <tr><td colSpan="8" className="px-6 py-10 text-center text-gray-500">Loading inventory...</td></tr>
+                                <tr><td colSpan="9" className="px-6 py-10 text-center text-gray-500">Loading inventory...</td></tr>
                             ) : medicines.length === 0 ? (
-                                <tr><td colSpan="8" className="px-6 py-10 text-center text-gray-500">No medicines found</td></tr>
+                                <tr><td colSpan="9" className="px-6 py-10 text-center text-gray-500">No medicines found</td></tr>
                             ) : (
                                 medicines.map((med) => (
                                     <tr key={med.id} className="hover:bg-gray-50">
@@ -299,6 +302,15 @@ export default function Inventory() {
                                             {med.discount_percentage > 0 ? (
                                                 <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
                                                     {med.discount_percentage}%
+                                                </span>
+                                            ) : (
+                                                <span className="text-gray-400">-</span>
+                                            )}
+                                        </td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                            {parseFloat(med.gst_rate || 0) > 0 ? (
+                                                <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">
+                                                    {med.gst_rate}%
                                                 </span>
                                             ) : (
                                                 <span className="text-gray-400">-</span>
@@ -381,6 +393,10 @@ export default function Inventory() {
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700">Discount (%)</label>
                                     <input type="number" name="discount_percentage" step="0.01" min="0" max="100" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.discount_percentage} onChange={handleInputChange} placeholder="0" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">GST Rate (%)</label>
+                                    <input type="number" name="gst_rate" step="0.01" min="0" max="100" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.gst_rate} onChange={handleInputChange} placeholder="0" />
                                 </div>
                             </div>
                             <div>

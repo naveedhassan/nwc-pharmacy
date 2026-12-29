@@ -177,6 +177,9 @@ export default function Billing() {
                                     <span className={med.stock_quantity < 10 ? 'text-red-500 font-bold' : 'text-gray-500'}>Stock: {med.stock_quantity}</span>
                                     <span className="font-bold text-blue-600">₹{med.price_inr}</span>
                                 </div>
+                                {parseFloat(med.gst_rate || 0) > 0 && (
+                                    <div className="text-xs text-purple-600 font-medium mt-1">GST: {med.gst_rate}%</div>
+                                )}
                             </div>
                         ))}
                     </div>

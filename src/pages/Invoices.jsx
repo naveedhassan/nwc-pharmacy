@@ -231,6 +231,24 @@ export default function Invoices() {
                                 </div>
                             </div>
 
+                            {(parseFloat(selectedInvoice.cgst_amount || 0) > 0 || parseFloat(selectedInvoice.sgst_amount || 0) > 0) && (
+                                <div className="mb-4 p-3 bg-yellow-50 rounded-lg border border-yellow-200">
+                                    <h4 className="text-sm font-bold text-gray-600 uppercase tracking-wider mb-2">Tax Breakdown</h4>
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-gray-600">Taxable Amount:</span>
+                                        <span className="font-medium">₹{(parseFloat(selectedInvoice.total_amount_inr) - parseFloat(selectedInvoice.cgst_amount || 0) - parseFloat(selectedInvoice.sgst_amount || 0)).toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-gray-600">CGST (50%):</span>
+                                        <span className="font-medium">₹{parseFloat(selectedInvoice.cgst_amount || 0).toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-gray-600">SGST (50%):</span>
+                                        <span className="font-medium">₹{parseFloat(selectedInvoice.sgst_amount || 0).toFixed(2)}</span>
+                                    </div>
+                                </div>
+                            )}
+
                             <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3">Items</h3>
                             <table className="min-w-full divide-y divide-gray-200 border rounded-lg overflow-hidden print:border-gray-300">
                                 <thead className="bg-gray-50 print:bg-gray-100">
