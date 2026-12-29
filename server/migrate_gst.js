@@ -14,6 +14,7 @@ async function migrate() {
             { file: 'add_gst_to_products.sql', desc: 'add GST columns to products' },
             { file: 'add_gst_to_invoice_items.sql', desc: 'add CGST/SGST columns to invoice_items' },
             { file: 'create_pharmacy_settings.sql', desc: 'create pharmacy_settings table' },
+            { file: 'add_product_ref_to_medicines.sql', desc: 'add product_id and cost_price to medicines' },
         ];
 
         for (const { file, desc } of migrations) {
