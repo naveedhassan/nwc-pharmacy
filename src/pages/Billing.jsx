@@ -121,7 +121,7 @@ export default function Billing() {
             const originalPrice = item.price_inr * item.quantity;
             const discountedPrice = originalPrice * (1 - (item.discount_percentage || 0) / 100);
             return savings + (originalPrice - discountedPrice);
-        }, 0).toFixed(2);
+        }, 0);
     };
 
     const [paymentMethod, setPaymentMethod] = useState('Cash');
@@ -309,10 +309,10 @@ export default function Billing() {
                             <span>SGST:</span>
                             <span className="font-medium text-blue-600">₹ {calculateTotalSgst().toFixed(2)}</span>
                         </div>
-                        {parseFloat(calculateSavings()) > 0 && (
+                        {calculateSavings() > 0 && (
                             <div className="flex justify-between text-sm text-gray-500 mb-1">
                                 <span>Savings:</span>
-                                <span className="text-green-600 font-medium">- ₹{calculateSavings()}</span>
+                                <span className="text-green-600 font-medium">- ₹{calculateSavings().toFixed(2)}</span>
                             </div>
                         )}
                         <div className="flex justify-between text-xl font-bold border-t pt-2 mt-2">
