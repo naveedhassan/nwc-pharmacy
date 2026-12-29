@@ -31,7 +31,6 @@ function App() {
                         <Route path="inventory/adjustments" element={<InventoryAdjustments />} />
                         <Route path="billing" element={<Billing />} />
                         <Route path="invoices" element={<Invoices />} />
-                        <Route path="invoices" element={<Invoices />} />
                         <Route path="purchase-orders" element={<PurchaseOrders />} />
                         <Route path="products" element={<Products />} />
                         <Route path="h1-register" element={<H1Register />} />
