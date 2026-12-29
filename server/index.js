@@ -131,11 +131,11 @@ app.get('/api/products', async (req, res) => {
 });
 
 app.post('/api/products', async (req, res) => {
-    const { name, description, base_price_inr, manufacturer } = req.body;
+    const { name, description, base_price_inr, manufacturer, hsn_code, gst_rate } = req.body;
     try {
         const result = await pool.query(
-            'INSERT INTO products (name, description, base_price_inr, manufacturer, is_active) VALUES ($1, $2, $3, $4, true) RETURNING *',
-            [name, description, base_price_inr, manufacturer]
+            'INSERT INTO products (name, description, base_price_inr, manufacturer, is_active, hsn_code, gst_rate) VALUES ($1, $2, $3, $4, true, $5, $6) RETURNING *',
+            [name, description, base_price_inr, manufacturer, hsn_code || null, gst_rate || 0]
         );
         res.json(result.rows[0]);
     } catch (err) {
@@ -148,7 +148,7 @@ app.post('/api/products', async (req, res) => {
 
 app.put('/api/products/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, description, base_price_inr, manufacturer, is_active } = req.body;
+    const { name, description, base_price_inr, manufacturer, is_active, hsn_code, gst_rate } = req.body;
     try {
         const result = await pool.query(
             `UPDATE products 
@@ -156,9 +156,11 @@ app.put('/api/products/:id', async (req, res) => {
                  description = COALESCE($2, description), 
                  base_price_inr = COALESCE($3, base_price_inr), 
                  manufacturer = COALESCE($4, manufacturer), 
-                 is_active = COALESCE($5, is_active)
-             WHERE id = $6 RETURNING *`,
-            [name, description, base_price_inr, manufacturer, is_active, id]
+                 is_active = COALESCE($5, is_active),
+                 hsn_code = COALESCE($6, hsn_code),
+                 gst_rate = COALESCE($7, gst_rate)
+             WHERE id = $8 RETURNING *`,
+            [name, description, base_price_inr, manufacturer, is_active, hsn_code, gst_rate, id]
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Product not found' });
         res.json(result.rows[0]);
@@ -658,6 +660,38 @@ app.get('/api/dashboard/expiring-soon', async (req, res) => {
     try {
         const result = await pool.query("SELECT * FROM medicines WHERE expiry_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '30 days' ORDER BY expiry_date ASC LIMIT 5");
         res.json(result.rows);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Pharmacy Settings
+app.get('/api/pharmacy-settings', async (req, res) => {
+    try {
+        const result = await pool.query('SELECT id, gstin, drug_licence_number, updated_at FROM pharmacy_settings ORDER BY id LIMIT 1');
+        if (result.rows.length === 0) {
+            return res.json({ gstin: '', drug_licence_number: '' });
+        }
+        res.json(result.rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/pharmacy-settings', async (req, res) => {
+    const { gstin, drug_licence_number } = req.body;
+    try {
+        let result = await pool.query(
+            'UPDATE pharmacy_settings SET gstin = $1, drug_licence_number = $2, updated_at = CURRENT_TIMESTAMP WHERE id = 1 RETURNING id, gstin, drug_licence_number, updated_at',
+            [gstin || '', drug_licence_number || '']
+        );
+        if (result.rows.length === 0) {
+            result = await pool.query(
+                'INSERT INTO pharmacy_settings (gstin, drug_licence_number) VALUES ($1, $2) RETURNING id, gstin, drug_licence_number, updated_at',
+                [gstin || '', drug_licence_number || '']
+            );
+        }
+        res.json(result.rows[0]);
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

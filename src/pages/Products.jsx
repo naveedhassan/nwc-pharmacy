@@ -13,7 +13,7 @@ export default function Products() {
 
     const [showModal, setShowModal] = useState(false);
     const [editingId, setEditingId] = useState(null);
-    const [formData, setFormData] = useState({ name: '', description: '', base_price_inr: '', manufacturer: '' });
+    const [formData, setFormData] = useState({ name: '', description: '', base_price_inr: '', manufacturer: '', hsn_code: '', gst_rate: 0 });
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
@@ -71,7 +71,7 @@ export default function Products() {
             if (response.ok) {
                 setShowModal(false);
                 setEditingId(null);
-                setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '' });
+                setFormData({ name: '', description: '', base_price_inr: '', manufacturer: '', hsn_code: '', gst_rate: 0 });
                 fetchProducts();
             } else {
                 const data = await response.json();
@@ -91,7 +91,9 @@ export default function Products() {
             name: product.name,
             description: product.description || '',
             base_price_inr: product.base_price_inr || '',
-            manufacturer: product.manufacturer || ''
+            manufacturer: product.manufacturer || '',
+            hsn_code: product.hsn_code || '',
+            gst_rate: product.gst_rate || 0
         });
         setShowModal(true);
     };
@@ -169,14 +171,16 @@ export default function Products() {
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Manufacturer</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ref. Price (INR)</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">HSN Code</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">GST Rate</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-gray-200">
                             {loading ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">Loading products...</td></tr>
+                                <tr><td colSpan="7" className="px-6 py-10 text-center text-gray-500">Loading products...</td></tr>
                             ) : products.length === 0 ? (
-                                <tr><td colSpan="5" className="px-6 py-10 text-center text-gray-500">No products found</td></tr>
+                                <tr><td colSpan="7" className="px-6 py-10 text-center text-gray-500">No products found</td></tr>
                             ) : (
                                 products.map((product) => (
                                     <tr key={product.id} className={`hover:bg-gray-50 ${!product.is_active ? 'bg-gray-25 opacity-75' : ''}`}>
@@ -194,6 +198,8 @@ export default function Products() {
                                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{product.name}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{product.manufacturer || '-'}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">₹{product.base_price_inr}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{product.hsn_code || '-'}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{product.gst_rate != null ? `${product.gst_rate}%` : '-'}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                                             <button onClick={() => handleEdit(product)} className="text-blue-600 hover:text-blue-900"><Edit2 size={18} /></button>
                                             <button onClick={() => toggleActive(product)} className={`${product.is_active ? 'text-orange-600 hover:text-orange-900' : 'text-green-600 hover:text-green-900'}`}>
@@ -229,6 +235,19 @@ export default function Products() {
                             <div>
                                 <label className="block text-sm font-medium text-gray-700">Base Price (INR)</label>
                                 <input type="number" name="base_price_inr" step="0.01" required className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.base_price_inr} onChange={handleInputChange} />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">HSN Code</label>
+                                <input type="text" name="hsn_code" maxLength="10" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.hsn_code} onChange={handleInputChange} placeholder="e.g. 300490" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">GST Rate (%)</label>
+                                <select name="gst_rate" className="mt-1 block w-full border rounded-md px-3 py-2" value={formData.gst_rate} onChange={handleInputChange}>
+                                    <option value="0">0%</option>
+                                    <option value="5">5%</option>
+                                    <option value="12">12%</option>
+                                    <option value="18">18%</option>
+                                </select>
                             </div>
                             <div className="flex justify-end space-x-3 mt-6">
                                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>

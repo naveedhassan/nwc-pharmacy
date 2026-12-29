@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Pill, Receipt, ShoppingCart, LogOut, FileText } from 'lucide-react';
+import { LayoutDashboard, Pill, Receipt, ShoppingCart, LogOut, FileText, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Sidebar() {
@@ -13,6 +13,7 @@ export default function Sidebar() {
         { path: '/invoices', label: 'Invoices', icon: FileText },
         { path: '/purchase-orders', label: 'Purchase Orders', icon: ShoppingCart },
         { path: '/products', label: 'Products', icon: Pill }, // Using Pill icon for Products, Inventory can use Warehouse or Box
+        { path: '/settings', label: 'Settings', icon: Settings },
     ];
 
     return (

@@ -39,7 +39,29 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS products (
+    id SERIAL PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    description TEXT,
+    base_price_inr DECIMAL(10, 2),
+    manufacturer VARCHAR(100),
+    is_active BOOLEAN DEFAULT true,
+    hsn_code VARCHAR(10),
+    gst_rate INTEGER DEFAULT 0 CHECK (gst_rate IN (0, 5, 12, 18))
+);
+
+CREATE TABLE IF NOT EXISTS pharmacy_settings (
+    id SERIAL PRIMARY KEY,
+    gstin VARCHAR(20),
+    drug_licence_number VARCHAR(50),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Insert default user (admin/admin123)
 INSERT INTO users (username, password_hash, role) 
 VALUES ('admin', 'admin123', 'admin') 
 ON CONFLICT (username) DO NOTHING;
+
+-- Insert default pharmacy settings
+INSERT INTO pharmacy_settings (gstin, drug_licence_number) VALUES ('', '')
+ON CONFLICT DO NOTHING;
